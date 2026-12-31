@@ -610,26 +610,28 @@ static char *truncate_utf8_label(const char *src, glong max_chars)
 
 static void apply_app_icon(GtkWindow *win)
 {
-    g_set_prgname("bzputty-tabs");
-    gdk_set_program_class("bzputty-tabs");
+    g_set_prgname("bzputty");
+    gdk_set_program_class("bzputty");
 
     const char *data_dir = g_get_user_data_dir();
     char *exe_path = g_file_read_link("/proc/self/exe", NULL);
     char *exe_dir = exe_path ? g_path_get_dirname(exe_path) : NULL;
 
-    char *candidates[10];
+    char *candidates[12];
     int n = 0;
-    candidates[n++] = g_build_filename(data_dir, "icons", "bzputty-tabs.png", NULL);
-    candidates[n++] = g_build_filename(data_dir, "icons", "bzputty-tabs.svg", NULL);
-    candidates[n++] = g_build_filename(data_dir, "icons", "hicolor", "256x256", "apps", "bzputty-tabs.png", NULL);
-    candidates[n++] = g_build_filename(data_dir, "icons", "hicolor", "scalable", "apps", "bzputty-tabs.svg", NULL);
-    candidates[n++] = g_strdup("/opt/bzputty/share/icons/bzputty-tabs.png");
-    candidates[n++] = g_strdup("/opt/bzputty/share/icons/bzputty-tabs.svg");
+    candidates[n++] = g_build_filename(data_dir, "icons", "bzputty.png", NULL);
+    candidates[n++] = g_build_filename(data_dir, "icons", "bzputty.svg", NULL);
+    candidates[n++] = g_build_filename(data_dir, "icons", "bzputty-tabs.png", NULL);  /* legacy name */
+    candidates[n++] = g_build_filename(data_dir, "icons", "bzputty-tabs.svg", NULL);  /* legacy name */
+    candidates[n++] = g_build_filename(data_dir, "icons", "hicolor", "256x256", "apps", "bzputty.png", NULL);
+    candidates[n++] = g_build_filename(data_dir, "icons", "hicolor", "scalable", "apps", "bzputty.svg", NULL);
+    candidates[n++] = g_strdup("/opt/bzputty/share/icons/bzputty.png");
+    candidates[n++] = g_strdup("/opt/bzputty/share/icons/bzputty.svg");
     if (exe_dir) {
-        candidates[n++] = g_build_filename(exe_dir, "bzputty-tabs.png", NULL);
-        candidates[n++] = g_build_filename(exe_dir, "bzputty-tabs.svg", NULL);
-        candidates[n++] = g_build_filename(exe_dir, "..", "share", "icons", "bzputty-tabs.png", NULL);
-        candidates[n++] = g_build_filename(exe_dir, "..", "share", "icons", "bzputty-tabs.svg", NULL);
+        candidates[n++] = g_build_filename(exe_dir, "bzputty.png", NULL);
+        candidates[n++] = g_build_filename(exe_dir, "bzputty.svg", NULL);
+        candidates[n++] = g_build_filename(exe_dir, "..", "share", "icons", "bzputty.png", NULL);
+        candidates[n++] = g_build_filename(exe_dir, "..", "share", "icons", "bzputty.svg", NULL);
     }
 
     const char *found = NULL;
@@ -654,7 +656,7 @@ static void apply_app_icon(GtkWindow *win)
             g_list_free_full(list, g_object_unref);
         }
     } else {
-        gtk_window_set_default_icon_name("bzputty-tabs");
+        gtk_window_set_default_icon_name("bzputty");
     }
 
     for (int i = 0; i < n; i++) g_free(candidates[i]);
@@ -1386,7 +1388,7 @@ static gboolean update_size_display_idle(gpointer user_data)
         gtk_label_set_text(GTK_LABEL(app->size_badge), btxt);
     }
     char ttxt[128];
-    g_snprintf(ttxt, sizeof(ttxt), "bzPutTY Tabs — %d×%d (%d×%d)", cols, rows, win_w, win_h);
+    g_snprintf(ttxt, sizeof(ttxt), "bzPuTTY — %d×%d (%d×%d)", cols, rows, win_w, win_h);
     gtk_window_set_title(GTK_WINDOW(app->window), ttxt);
 
     return G_SOURCE_REMOVE;
@@ -4747,7 +4749,7 @@ static void build_ui(AppState *app)
     g_object_unref(provider);
 
     app->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(app->window), "bzPuTTY Tabs");
+    gtk_window_set_title(GTK_WINDOW(app->window), "bzPuTTY");
     init_term_metrics(app);
     int def_win_w = 276 + 6 + app->term_def_cols * app->term_cell_w + app->term_pad_x;
     int def_win_h = 106 + app->term_def_rows * app->term_cell_h + app->term_pad_y;
@@ -4989,7 +4991,7 @@ int main(int argc, char **argv)
     };
 
     GError *err = NULL;
-    if (!gtk_init_with_args(&argc, &argv, "- bzPuTTY Tabs (native GTK3)", entries, NULL, &err)) {
+    if (!gtk_init_with_args(&argc, &argv, "- bzPuTTY (native GTK3)", entries, NULL, &err)) {
         fprintf(stderr, "초기화 오류: %s\n", err ? err->message : "unknown");
         g_clear_error(&err);
         return 1;

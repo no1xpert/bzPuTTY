@@ -1,5 +1,5 @@
 # Build artifacts
-bzputty_tabs
+bzputty
 *.o
 *.so
 

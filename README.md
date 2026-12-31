@@ -42,7 +42,7 @@ GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP
 
 ## PuTTY 0.85 패치 및 빌드
 
-`bzputty_tabs`는 `PUTTY_PLUG_XID` 임베드와 `PUTTY_EMIT_TITLE` 제목 동기화를 위해 패치된 `putty`가 필요합니다. 패치된 `putty`도 `PUTTY_PLUG_XID`가 없으면 원본과 똑같이 독립 실행됩니다. (패치 없는 `putty`로는 탭 임베딩이 되지 않습니다.)
+`bzputty`는 `PUTTY_PLUG_XID` 임베드와 `PUTTY_EMIT_TITLE` 제목 동기화를 위해 패치된 `putty`가 필요합니다. 패치된 `putty`도 `PUTTY_PLUG_XID`가 없으면 원본과 똑같이 독립 실행됩니다. (패치 없는 `putty`로는 탭 임베딩이 되지 않습니다.)
 
 ### 방법 1. 표준 patch 파일 (권장)
 
@@ -70,9 +70,9 @@ python3 scripts/patch_putty_gtkplug.py <putty-0.85 소스 경로>
 python3 scripts/patch_putty_gtkplug.py <putty-0.85 소스 경로> --revert   # 원복
 ```
 
-빌드 후 `bzputty_tabs` 상단 **Paths** 창에서 `build/putty`, `build/pscp` 경로를 지정합니다.
+빌드 후 `bzputty` 상단 **Paths** 창에서 `build/putty`, `build/pscp` 경로를 지정합니다.
 
-## bzputty_tabs 빌드 및 설치
+## bzputty 빌드 및 설치
 
 ```bash
 make clean && make && make install
@@ -81,7 +81,7 @@ make clean && make && make install
 실행 (파일 관리자에서 더블클릭하지 말고 터미널 또는 런처에서 실행):
 
 ```bash
-~/.local/bin/bzputty_tabs [--putty PATH] [--pscp PATH] [--lang ko|en] [--debug]
+~/.local/bin/bzputty [--putty PATH] [--pscp PATH] [--lang ko|en] [--debug]
 ```
 
 ## 환경변수
@@ -99,7 +99,7 @@ make clean && make && make install
 
 ```text
 .
-├── bzputty_tabs.c                  # 메인 GTK3 애플리케이션 소스
+├── bzputty.c                       # 메인 GTK3 애플리케이션 소스
 ├── Makefile                        # 빌드/설치 규칙
 ├── patches/
 │   └── putty-0.85-bzputty.patch    # PuTTY 0.85 원본 대비 표준 패치 (-p1)
@@ -112,7 +112,7 @@ make clean && make && make install
 
 ## 참고
 
-- `bzputty_tabs.c`에는 `putty` 비정상 종료 팝업 억제 연동용 수신부(`PUTTY_NO_FATAL_POPUP`, `BZ_FATAL:`)가 있으나, 이에 대응하는 PuTTY 측 패치는 `patches/putty-0.85-bzputty.patch`에 포함되어 있지 않습니다. 팝업 억제가 필요하면 별도 패치가 필요합니다.
+- `bzputty.c`에는 `putty` 비정상 종료 팝업 억제 연동용 수신부(`PUTTY_NO_FATAL_POPUP`, `BZ_FATAL:`)가 있으나, 이에 대응하는 PuTTY 측 패치는 `patches/putty-0.85-bzputty.patch`에 포함되어 있지 않습니다. 팝업 억제가 필요하면 별도 패치가 필요합니다.
 
 ## 홈페이지
 
