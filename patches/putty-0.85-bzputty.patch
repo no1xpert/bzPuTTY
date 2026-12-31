@@ -1,0 +1,225 @@
+diff -ruN a/unix/bzputty_plug.h b/unix/bzputty_plug.h
+--- /dev/null
++++ b/unix/bzputty_plug.h
+@@ -0,0 +1,182 @@
++#ifndef BZPUTTY_PLUG_H
++#define BZPUTTY_PLUG_H
++
++/*
++ * Minimal XEmbed (GtkPlug) wrapper for PuTTY 0.8x GTK3 frontend.
++ * - Define BZPUTTY_HOOK_CREATE in main-gtk-application.c / main-gtk-simple.c
++ * - Define BZPUTTY_HOOK_TITLE  in window.c
++ */
++
++#include <errno.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <gtk/gtk.h>
++
++#ifdef GDK_WINDOWING_X11
++#include <gdk/gdkx.h>
++#include <gtk/gtkx.h>
++#endif
++
++#ifdef BZPUTTY_HOOK_CREATE
++
++static gboolean bzputty_plug_attempted = FALSE;
++
++G_GNUC_UNUSED
++static unsigned long bzputty_parse_plug_xid(void)
++{
++    const char *env = g_getenv("PUTTY_PLUG_XID");
++    char *end = NULL;
++    unsigned long xid;
++
++    if (!env || env[0] == '\0')
++        return 0;
++
++    errno = 0;
++    xid = strtoul(env, &end, 0);
++    if (errno != 0 || end == env || *end != '\0' || xid == 0) {
++        fprintf(stderr, "bzputty: invalid PUTTY_PLUG_XID='%s'\n", env);
++        return 0;
++    }
++    return xid;
++}
++
++#ifdef GDK_WINDOWING_X11
++G_GNUC_UNUSED
++static void bzputty_on_plug_realize(GtkWidget *widget, gpointer user_data)
++{
++    GdkWindow *gwin;
++    (void)user_data;
++
++    gwin = gtk_widget_get_window(widget);
++    if (gwin && GDK_IS_X11_WINDOW(gwin)) {
++        fprintf(stdout, "BZ_PLUG_XID:%lu\n",
++                (unsigned long)gdk_x11_window_get_xid(gwin));
++        fflush(stdout);
++        if (ferror(stdout))
++            clearerr(stdout);
++    }
++}
++#endif
++
++G_GNUC_UNUSED
++static GtkWidget *bzputty_create_plug_if_requested(void)
++{
++    unsigned long xid;
++
++    if (bzputty_plug_attempted)
++        return NULL;
++    bzputty_plug_attempted = TRUE;
++
++    xid = bzputty_parse_plug_xid();
++    if (xid == 0)
++        return NULL;
++
++#ifdef GDK_WINDOWING_X11
++    {
++        GdkDisplay *display = gdk_display_get_default();
++        if (display && GDK_IS_X11_DISPLAY(display)) {
++            GtkWidget *plug = gtk_plug_new((Window)xid);
++            if (plug != NULL) {
++                g_signal_connect(plug, "realize",
++                                 G_CALLBACK(bzputty_on_plug_realize), NULL);
++                return plug;
++            }
++        } else {
++            fprintf(stderr,
++                    "bzputty: PUTTY_PLUG_XID requires X11 display; "
++                    "falling back to standalone window.\n");
++        }
++    }
++#else
++    fprintf(stderr,
++            "bzputty: built without GDK_WINDOWING_X11; "
++            "falling back to standalone window.\n");
++#endif
++    return NULL;
++}
++
++G_GNUC_UNUSED
++static GtkWidget *bzputty_gtk_window_new(GtkWindowType type)
++{
++    if (type == GTK_WINDOW_TOPLEVEL) {
++        GtkWidget *plug = bzputty_create_plug_if_requested();
++        if (plug != NULL)
++            return plug;
++    }
++    return gtk_window_new(type);
++}
++
++#define gtk_window_new bzputty_gtk_window_new
++
++#if GTK_CHECK_VERSION(3, 4, 0)
++G_GNUC_UNUSED
++static GtkWidget *bzputty_gtk_application_window_new(GtkApplication *app)
++{
++    GtkWidget *plug = bzputty_create_plug_if_requested();
++    if (plug != NULL) {
++        if (app)
++            gtk_application_add_window(app, GTK_WINDOW(plug));
++        return plug;
++    }
++    return gtk_application_window_new(app);
++}
++
++G_GNUC_UNUSED
++static void bzputty_gtk_application_window_set_show_menubar(
++    GtkApplicationWindow *win, gboolean show_menubar)
++{
++    if (win && GTK_IS_APPLICATION_WINDOW(win)) {
++        gtk_application_window_set_show_menubar(win, show_menubar);
++    }
++}
++
++#define gtk_application_window_new bzputty_gtk_application_window_new
++#define gtk_application_window_set_show_menubar \
++    bzputty_gtk_application_window_set_show_menubar
++#endif /* GTK_CHECK_VERSION(3, 4, 0) */
++
++#endif /* BZPUTTY_HOOK_CREATE */
++
++#ifdef BZPUTTY_HOOK_TITLE
++
++static int bzputty_emit_title_flag = -1;
++
++G_GNUC_UNUSED
++static void bzputty_emit_title_line(const char *title)
++{
++    const char *p;
++
++    if (bzputty_emit_title_flag == -1) {
++        const char *env = g_getenv("PUTTY_EMIT_TITLE");
++        bzputty_emit_title_flag = (env && strcmp(env, "1") == 0) ? 1 : 0;
++    }
++    if (!bzputty_emit_title_flag || !title)
++        return;
++
++    fputs("BZ_TITLE:", stdout);
++    for (p = title; *p != '\0'; p++) {
++        fputc((*p == '\n' || *p == '\r') ? ' ' : *p, stdout);
++    }
++    fputc('\n', stdout);
++    fflush(stdout);
++    if (ferror(stdout))
++        clearerr(stdout);
++}
++
++G_GNUC_UNUSED
++static void bzputty_gtk_window_set_title(GtkWindow *win, const char *title)
++{
++    gtk_window_set_title(win, title);
++#ifdef GDK_WINDOWING_X11
++    if (win && GTK_IS_PLUG(win)) {
++        bzputty_emit_title_line(title);
++    }
++#endif
++}
++
++#define gtk_window_set_title bzputty_gtk_window_set_title
++
++#endif /* BZPUTTY_HOOK_TITLE */
++
++#endif /* BZPUTTY_PLUG_H */
+diff -ruN a/unix/main-gtk-application.c b/unix/main-gtk-application.c
+--- a/unix/main-gtk-application.c
++++ b/unix/main-gtk-application.c
+@@ -82,6 +82,9 @@
+ #include "gtkmisc.h"
+ #include "gtkcompat.h"
+ 
++#define BZPUTTY_HOOK_CREATE
++#include "bzputty_plug.h"
++
+ char *x_get_default(const char *key) { return NULL; }
+ 
+ const bool buildinfo_gtk_relevant = true;
+diff -ruN a/unix/main-gtk-simple.c b/unix/main-gtk-simple.c
+--- a/unix/main-gtk-simple.c
++++ b/unix/main-gtk-simple.c
+@@ -45,6 +45,9 @@
+ #include "x11misc.h"
+ #endif
+ 
++#define BZPUTTY_HOOK_CREATE
++#include "bzputty_plug.h"
++
+ static char *progname, **gtkargvstart;
+ static int ngtkargs;
+ 
+diff -ruN a/unix/window.c b/unix/window.c
+--- a/unix/window.c
++++ b/unix/window.c
+@@ -44,6 +44,9 @@
+ 
+ #include "x11misc.h"
+ 
++#define BZPUTTY_HOOK_TITLE
++#include "bzputty_plug.h"
++
+ GdkAtom compound_text_atom, utf8_string_atom;
+ static GdkAtom clipboard_atom
+ #if GTK_CHECK_VERSION(2,0,0) /* GTK1 will have to fill this in at startup */
