@@ -14,7 +14,7 @@ A multi-tab GUI front end for **PuTTY** with a built-in **PSCP** file-transfer t
 - **Conveniences**: `Paths` (PuTTY/PSCP binaries), `PuTTY Cfg`, `Broadcast` (send a command to all connected tabs; needs `xdotool`), live `한` / `EN` language switch
 - **Start screen**: usage hints and shortcuts when no tab is open
 - **Tab management**: every tab is numbered (1, 2, …) and only the current tab is highlighted. Up to 30 tabs can be open (adjust with `BZPUTTY_MAX_TABS`, 1–99); with many tabs use `Alt+<digit>` or `Ctrl+Shift+G` to jump
-- **Hideable toolbar**: `Ctrl+Shift+M` collapses the top toolbar and leaves only the tab strip for more terminal space. While hidden, `Ctrl+Shift+T` shows the address bar temporarily; it hides again after you connect or press `Esc`. The toolbar is always shown when no tab is open
+- **Hideable toolbar**: `Ctrl+Shift+H` collapses the top toolbar and leaves only the tab strip for more terminal space. While hidden, `Ctrl+Shift+T` shows the address bar temporarily; it hides again after you connect or press `Esc`. The toolbar is always shown when no tab is open
 - **Terminal size badge**: `cols×rows | W×H` at the bottom right; closed tabs are marked (`[Closed]` / `[종료]`)
 
 ## Keyboard shortcuts
@@ -33,7 +33,7 @@ They work while the terminal (PuTTY) has focus and with a Korean (Hangul) input 
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Previous / next tab |
 | `Alt+1` … `Alt+9`, `Alt+0` | Jump to tab 1–9, tab 10 |
 | `Ctrl+Shift+G` | Go to tab: type a number (e.g. `15`) or part of a name, then Enter (use it for tabs 11 and up) |
-| `Ctrl+Shift+M` | Hide/show the toolbar (address bar and buttons) |
+| `Ctrl+Shift+H` | Hide/show the toolbar (address bar and buttons) |
 
 ## Security behavior
 

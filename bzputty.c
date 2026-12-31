@@ -1574,8 +1574,8 @@ static void toggle_toolbar(AppState *app)
     app->toolbar_pref_hidden = !app->toolbar_pref_hidden;
     apply_toolbar_visibility(app);
     set_status(app, app->toolbar_pref_hidden
-        ? TR(app, "메뉴바 숨김 — Ctrl+Shift+M 으로 다시 표시, Ctrl+Shift+T 로 주소 입력",
-             "Toolbar hidden — Ctrl+Shift+M to show, Ctrl+Shift+T to type an address")
+        ? TR(app, "메뉴바 숨김 — Ctrl+Shift+H 으로 다시 표시, Ctrl+Shift+T 로 주소 입력",
+             "Toolbar hidden — Ctrl+Shift+H to show, Ctrl+Shift+T to type an address")
         : TR(app, "메뉴바 표시", "Toolbar shown"));
     schedule_term_focus(app);
 }
@@ -4955,7 +4955,7 @@ static void register_forwarded_shortcuts(AppState *app)
         { GDK_KEY_4, GDK_MOD1_MASK }, { GDK_KEY_5, GDK_MOD1_MASK }, { GDK_KEY_6, GDK_MOD1_MASK },
         { GDK_KEY_7, GDK_MOD1_MASK }, { GDK_KEY_8, GDK_MOD1_MASK }, { GDK_KEY_9, GDK_MOD1_MASK },
         { GDK_KEY_0, GDK_MOD1_MASK },
-        { GDK_KEY_g, GDK_CONTROL_MASK | GDK_SHIFT_MASK }, { GDK_KEY_m, GDK_CONTROL_MASK | GDK_SHIFT_MASK },
+        { GDK_KEY_g, GDK_CONTROL_MASK | GDK_SHIFT_MASK }, { GDK_KEY_h, GDK_CONTROL_MASK | GDK_SHIFT_MASK },
         { GDK_KEY_Page_Down, GDK_CONTROL_MASK }, { GDK_KEY_Page_Up, GDK_CONTROL_MASK },
         { GDK_KEY_t, GDK_CONTROL_MASK | GDK_SHIFT_MASK }, { GDK_KEY_w, GDK_CONTROL_MASK | GDK_SHIFT_MASK },
         { GDK_KEY_d, GDK_CONTROL_MASK | GDK_SHIFT_MASK }, { GDK_KEY_r, GDK_CONTROL_MASK | GDK_SHIFT_MASK },
@@ -5015,7 +5015,7 @@ static gboolean on_window_key_press(GtkWidget *w, GdkEventKey *ev, gpointer user
             return TRUE;
         }
         if (key == GDK_KEY_G || key == GDK_KEY_g) { open_goto_tab(app); return TRUE; }
-        if (key == GDK_KEY_M || key == GDK_KEY_m) { toggle_toolbar(app); return TRUE; }
+        if (key == GDK_KEY_H || key == GDK_KEY_h) { toggle_toolbar(app); return TRUE; }
         if ((key == GDK_KEY_W || key == GDK_KEY_w) && cur) { close_tab(cur, FALSE); return TRUE; }
         if ((key == GDK_KEY_D || key == GDK_KEY_d) && cur) { duplicate_tab(cur); return TRUE; }
         if ((key == GDK_KEY_R || key == GDK_KEY_r) && cur && cur->kind == TAB_TERMINAL) { reconnect_tab(cur); return TRUE; }
