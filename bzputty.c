@@ -277,6 +277,7 @@ static const char *APP_CSS =
     "    border-bottom: 1px solid #9a3412;\n"
     "    padding: 6px 10px;\n"
     "}\n"
+    ".bz-tab-dot { font-size: 7pt; }\n"
     ".bz-env-dev { color: #38bdf8; }\n"
     ".bz-env-staging { color: #a78bfa; }\n"
     ".bz-env-prod { color: #f87171; }\n"
@@ -2035,6 +2036,9 @@ static void update_tab_appearance(TabSession *tab)
     gtk_style_context_remove_class(dctx, "bz-env-closed");
     gtk_style_context_remove_class(dctx, "bz-env-error");
     gtk_style_context_add_class(dctx, is_closed ? (has_fatal ? "bz-env-error" : "bz-env-closed") : css_cls);
+    /* The status dot only appears when it means something: a non-default
+     * environment (dev/staging/prod) or a closed/failed session. */
+    gtk_widget_set_visible(tab->dot_label, is_closed || g_strcmp0(env, "default") != 0);
     GtkStyleContext *tctx = gtk_widget_get_style_context(tab->title_label);
     gtk_style_context_remove_class(tctx, "bz-tab-title-closed");
     gtk_style_context_remove_class(tctx, "bz-tab-title-error");
@@ -3760,6 +3764,8 @@ static void open_tab(AppState *app, TabSession *tab)
 
     GtkWidget *dot = gtk_label_new("●");
     gtk_widget_set_valign(dot, GTK_ALIGN_CENTER);
+    gtk_style_context_add_class(gtk_widget_get_style_context(dot), "bz-tab-dot");
+    gtk_widget_set_no_show_all(dot, TRUE);   /* shown only when it carries information */
 
     GtkWidget *lbl = gtk_label_new(tab->title);
     gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
