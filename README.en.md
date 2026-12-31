@@ -2,6 +2,8 @@
 
 [한국어](README.md) · **English**
 
+> The product name is **bzPuTTY**; the executable, paths and commands use the lowercase `bzputty`.
+
 A multi-tab GUI front end for **PuTTY** with a built-in **PSCP** file-transfer tab, built on GTK3 and X11 (`GtkSocket` / `GtkPlug`).
 
 ## Features
@@ -49,7 +51,7 @@ They work while the terminal (PuTTY) has focus and with a Korean (Hangul) input 
 
 ## Patching and building PuTTY 0.85
 
-`bzputty` needs a patched `putty` for `PUTTY_PLUG_XID` embedding, `PUTTY_EMIT_TITLE` title sync and `PUTTY_NO_FATAL_POPUP` error reporting. The patched `putty` behaves exactly like the original when those environment variables are not set. An unpatched `putty` cannot be embedded in tabs.
+bzPuTTY needs a patched `putty` for `PUTTY_PLUG_XID` embedding, `PUTTY_EMIT_TITLE` title sync and `PUTTY_NO_FATAL_POPUP` error reporting. The patched `putty` behaves exactly like the original when those environment variables are not set. An unpatched `putty` cannot be embedded in tabs.
 
 ### Option 1: standard patch file (recommended)
 
@@ -77,9 +79,9 @@ python3 scripts/patch_putty_gtkplug.py <putty-0.85 source dir>
 python3 scripts/patch_putty_gtkplug.py <putty-0.85 source dir> --revert   # undo
 ```
 
-After building, set `build/putty` and `build/pscp` in the **Paths** dialog of `bzputty`.
+After building, set `build/putty` and `build/pscp` in the **Paths** dialog of bzPuTTY.
 
-## Building and installing bzputty
+## Building and installing bzPuTTY
 
 ```bash
 make clean && make && make install
@@ -123,7 +125,7 @@ Run it from a terminal or a launcher (do not double-click the binary in a file m
 
 ## Notes
 
-- Connection-fatal popups (for example "Connection refused") are suppressed only for terminals started by `bzputty` (`PUTTY_NO_FATAL_POPUP=1`). The tab shows a `Session closed: <reason>` banner with Reconnect / Close Tab buttons instead. A standalone `putty` still shows the popup, like the original.
+- Connection-fatal popups (for example "Connection refused") are suppressed only for terminals started by bzPuTTY (`PUTTY_NO_FATAL_POPUP=1`). The tab shows a `Session closed: <reason>` banner with Reconnect / Close Tab buttons instead. A standalone `putty` still shows the popup, like the original.
 - If you patched a source tree with an earlier version of the script, run `python3 scripts/patch_putty_gtkplug.py <source dir>` again to add only the popup suppression.
 
 ## Homepage

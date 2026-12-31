@@ -2,6 +2,8 @@
 
 **한국어** · [English](README.en.md)
 
+> 제품명은 **bzPuTTY**, 실행 파일·경로·명령어는 소문자 `bzputty`입니다.
+
 GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP** 파일 전송 GUI 프런트엔드입니다.
 
 ## 주요 기능
@@ -49,7 +51,7 @@ GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP
 
 ## PuTTY 0.85 패치 및 빌드
 
-`bzputty`는 `PUTTY_PLUG_XID` 임베드와 `PUTTY_EMIT_TITLE` 제목 동기화를 위해 패치된 `putty`가 필요합니다. 패치된 `putty`도 `PUTTY_PLUG_XID`가 없으면 원본과 똑같이 독립 실행됩니다. (패치 없는 `putty`로는 탭 임베딩이 되지 않습니다.)
+bzPuTTY는 `PUTTY_PLUG_XID` 임베드와 `PUTTY_EMIT_TITLE` 제목 동기화를 위해 패치된 `putty`가 필요합니다. 패치된 `putty`도 `PUTTY_PLUG_XID`가 없으면 원본과 똑같이 독립 실행됩니다. (패치 없는 `putty`로는 탭 임베딩이 되지 않습니다.)
 
 ### 방법 1. 표준 patch 파일 (권장)
 
@@ -77,9 +79,9 @@ python3 scripts/patch_putty_gtkplug.py <putty-0.85 소스 경로>
 python3 scripts/patch_putty_gtkplug.py <putty-0.85 소스 경로> --revert   # 원복
 ```
 
-빌드 후 `bzputty` 상단 **Paths** 창에서 `build/putty`, `build/pscp` 경로를 지정합니다.
+빌드 후 bzPuTTY 상단 **Paths** 창에서 `build/putty`, `build/pscp` 경로를 지정합니다.
 
-## bzputty 빌드 및 설치
+## bzPuTTY 빌드 및 설치
 
 ```bash
 make clean && make && make install
@@ -121,7 +123,7 @@ make clean && make && make install
 
 ## 참고
 
-- 접속 실패 등 PuTTY의 치명 오류 팝업은 `bzputty`가 띄운 터미널에서만 억제됩니다(`PUTTY_NO_FATAL_POPUP=1`). 팝업 대신 해당 탭에 `세션이 종료되었습니다: <사유>` 배너와 재접속/탭 닫기 버튼이 표시됩니다. 독립 실행한 `putty`는 원본과 동일하게 팝업을 띄웁니다.
+- 접속 실패 등 PuTTY의 치명 오류 팝업은 bzPuTTY가 띄운 터미널에서만 억제됩니다(`PUTTY_NO_FATAL_POPUP=1`). 팝업 대신 해당 탭에 `세션이 종료되었습니다: <사유>` 배너와 재접속/탭 닫기 버튼이 표시됩니다. 독립 실행한 `putty`는 원본과 동일하게 팝업을 띄웁니다.
 - 이전 버전의 스크립트로 패치한 소스 트리에는 `python3 scripts/patch_putty_gtkplug.py <소스 경로>`를 다시 실행하면 팝업 억제만 추가로 적용됩니다.
 
 ## 홈페이지
