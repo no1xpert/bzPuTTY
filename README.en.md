@@ -11,6 +11,8 @@ A multi-tab GUI front end for **PuTTY** with a built-in **PSCP** file-transfer t
 - **Session overlay (`F9`)**: floating session list on the left, search and bookmark management, closes with `Esc`
 - **Conveniences**: `Paths` (PuTTY/PSCP binaries), `PuTTY Cfg`, `Broadcast` (send a command to all connected tabs; needs `xdotool`), live `한` / `EN` language switch
 - **Start screen**: usage hints and shortcuts when no tab is open
+- **Tab management**: every tab is numbered (1, 2, …) and only the current tab is highlighted. Up to 30 tabs can be open (adjust with `BZPUTTY_MAX_TABS`, 1–99); with many tabs use `Alt+<digit>` or `Ctrl+Shift+G` to jump
+- **Hideable toolbar**: `Ctrl+Shift+M` collapses the top toolbar and leaves only the tab strip for more terminal space. While hidden, `Ctrl+Shift+T` shows the address bar temporarily; it hides again after you connect or press `Esc`. The toolbar is always shown when no tab is open
 - **Terminal size badge**: `cols×rows | W×H` at the bottom right; closed tabs are marked (`[Closed]` / `[종료]`)
 
 ## Keyboard shortcuts
@@ -27,6 +29,9 @@ They work while the terminal (PuTTY) has focus and with a Korean (Hangul) input 
 | `Ctrl+Shift+P` | Open a transfer tab for the current session |
 | `Ctrl+Shift+B` | Show/hide the Broadcast bar |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | Previous / next tab |
+| `Alt+1` … `Alt+9`, `Alt+0` | Jump to tab 1–9, tab 10 |
+| `Ctrl+Shift+G` | Go to tab: type a number (e.g. `15`) or part of a name, then Enter (use it for tabs 11 and up) |
+| `Ctrl+Shift+M` | Hide/show the toolbar (address bar and buttons) |
 
 ## Security behavior
 
@@ -94,6 +99,7 @@ Run it from a terminal or a launcher (do not double-click the binary in a file m
 | :--- | :--- |
 | `PUTTY_BIN` / `PSCP_BIN` | Path to `putty` / `pscp` (after `--putty`/`--pscp`, before the Paths dialog setting) |
 | `BZPUTTY_LANG` | UI language (`ko` \| `en`) |
+| `BZPUTTY_MAX_TABS` | Maximum number of tabs (1–99, default `30`) |
 | `BZPUTTY_OVERLAY_W` | Width of the left session overlay in px (default `277`) |
 | `BZPUTTY_OVERLAY_DEBUG=1` | Print overlay geometry debug logs to `stderr` |
 | `BZPUTTY_FONT` | Font used to compute the initial `80×24` window (e.g. `Monospace 12`) |

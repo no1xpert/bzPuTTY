@@ -11,6 +11,8 @@ GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP
 - **세션 뷰 오버레이 (`F9`)**: 좌측 플로팅 세션 목록, 검색·북마크 관리, `Esc` 닫기
 - **운영 편의**: `Paths`, `PuTTY Cfg`, `Broadcast`(연결된 탭 일괄 전송, `xdotool` 필요), `한` / `EN` 실시간 언어 전환
 - **시작 안내**: 열린 탭이 없을 때 사용법·단축키 표시
+- **탭 관리**: 탭마다 번호(1, 2, …) 표시, 현재 탭만 강조색. 최대 30개까지 열 수 있고(`BZPUTTY_MAX_TABS`로 1~99 조정) 많을 때는 `Alt+숫자` / `Ctrl+Shift+G`로 이동
+- **메뉴바 숨김**: `Ctrl+Shift+M`으로 상단 메뉴바를 접고 탭 줄만 남겨 터미널 영역을 넓힘. 숨긴 상태에서 `Ctrl+Shift+T`를 누르면 주소 입력줄이 임시로 나타나고 접속하거나 `Esc`를 누르면 다시 숨겨짐. 열린 탭이 없으면 항상 표시
 - **터미널 크기 표시**: 하단 `cols×rows | W×H` 배지, 종료 탭 상태 표시(`[종료]` / `[Closed]`)
 
 ## 단축키
@@ -27,6 +29,9 @@ GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP
 | `Ctrl+Shift+P` | 현재 세션으로 전송 탭 열기 |
 | `Ctrl+Shift+B` | Broadcast 바 켜기/끄기 |
 | `Ctrl+PgUp` / `Ctrl+PgDn` | 이전 / 다음 탭 |
+| `Alt+1` … `Alt+9`, `Alt+0` | 1~9번, 10번 탭으로 이동 |
+| `Ctrl+Shift+G` | 탭 찾기: 번호(예: `15`) 또는 이름 일부 입력 후 Enter (11번 이후 탭 이동에 사용) |
+| `Ctrl+Shift+M` | 메뉴바(주소 입력·버튼 줄) 숨기기/보이기 |
 
 ## 보안 관련 동작
 
@@ -92,6 +97,7 @@ make clean && make && make install
 | :--- | :--- |
 | `PUTTY_BIN` / `PSCP_BIN` | `putty` / `pscp` 경로 (`--putty`/`--pscp` 다음, Paths 설정보다 우선) |
 | `BZPUTTY_LANG` | UI 언어 (`ko` \| `en`) |
+| `BZPUTTY_MAX_TABS` | 최대 탭 수 (1~99, 기본 `30`) |
 | `BZPUTTY_OVERLAY_W` | 좌측 세션 오버레이 폭 (px, 기본 `277`) |
 | `BZPUTTY_OVERLAY_DEBUG=1` | 오버레이 좌표/크기 디버그 로그(`stderr`) |
 | `BZPUTTY_FONT` | `80×24` 초기 창 계산용 폰트 (예: `Monospace 12`) |

@@ -1,5 +1,8 @@
 #define _GNU_SOURCE
 
+#define BZ_MAX_TABS_DEFAULT 30
+#define BZ_MAX_TABS_LIMIT   99
+
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -103,7 +106,7 @@ static const char *APP_CSS =
     "}\n"
     "notebook > header > tabs > tab:checked,\n"
     "notebook > header.top > tabs > tab:checked {\n"
-    "    background-color: #1f3649;\n"
+    "    background-color: #28475f;\n"
     "    background-image: none;\n"
     "    color: #f8fafc;\n"
     "    border: none;\n"
@@ -127,8 +130,30 @@ static const char *APP_CSS =
     "    padding: 2px 6px 2px 8px;\n"
     "    border: none;\n"
     "    border-top: 2px solid transparent;\n"
+    "    border-bottom: 2px solid transparent;\n"
     "    background: transparent;\n"
     "}\n"
+    "notebook > header > tabs > tab:checked .bz-tab-inner,\n"
+    "notebook > header.top > tabs > tab:checked .bz-tab-inner {\n"
+    "    border-bottom-color: #38bdf8;\n"
+    "}\n"
+    "notebook > header > tabs > tab:not(:checked) .bz-tab-inner,\n"
+    "notebook > header.top > tabs > tab:not(:checked) .bz-tab-inner {\n"
+    "    opacity: 0.72;\n"
+    "}\n"
+    ".bz-tab-num {\n"
+    "    color: #64748b;\n"
+    "    font-size: 8pt;\n"
+    "    font-family: monospace;\n"
+    "}\n"
+    "notebook > header > tabs > tab:checked .bz-tab-num,\n"
+    "notebook > header.top > tabs > tab:checked .bz-tab-num {\n"
+    "    color: #38bdf8;\n"
+    "    font-weight: bold;\n"
+    "}\n"
+    ".bz-goto { background-color: #0d1720; border: 1px solid #38bdf8; }\n"
+    ".bz-goto list, .bz-goto row { background-color: #0d1720; color: #cbd5e1; }\n"
+    ".bz-goto row:selected { background-color: #254863; color: #ffffff; }\n"
     ".bz-tab-title {\n"
     "    color: #94a3b8;\n"
     "    font-size: 9pt;\n"
@@ -420,6 +445,8 @@ typedef struct {
 
     GtkWidget *container;
     GtkWidget *header_box;
+    GtkWidget *header_evbox;
+    GtkWidget *num_label;
     GtkWidget *dot_label;
     GtkWidget *title_label;
     GtkCssProvider *tab_css;
@@ -492,6 +519,11 @@ struct AppState {
     GtkWidget *paned;
     GtkWidget *sidebar;
     GtkWidget *notebook;
+    GtkWidget *toolbar;
+    GtkWidget *goto_win;
+    gboolean toolbar_pref_hidden;
+    gboolean toolbar_peek;
+    int max_tabs;
     GtkWidget *empty_hint;
     GtkWidget *broadcast_bar;
     GtkWidget *status_bar;
@@ -579,6 +611,8 @@ static void open_pscp_for_tab(TabSession *src);
 static void update_tab_appearance(TabSession *tab);
 static void populate_tree(AppState *app);
 static void set_status(AppState *app, const char *text);
+static void renumber_tabs(AppState *app);
+static void apply_toolbar_visibility(AppState *app);
 
 static gboolean is_en(const AppState *app)
 {
@@ -721,7 +755,10 @@ static void update_empty_hint(AppState *app)
 static void on_nb_pages_changed(GtkNotebook *nb, GtkWidget *child, guint num, gpointer user_data)
 {
     (void)nb; (void)child; (void)num;
-    update_empty_hint((AppState *)user_data);
+    AppState *app = (AppState *)user_data;
+    update_empty_hint(app);
+    renumber_tabs(app);
+    apply_toolbar_visibility(app);
 }
 
 static void apply_ui_language(AppState *app)
@@ -1471,16 +1508,261 @@ static gboolean focus_active_term_idle(gpointer user_data)
     return G_SOURCE_REMOVE;
 }
 
+static void schedule_term_focus(AppState *app)
+{
+    if (!app) return;
+    app->focus_retry = 0;
+    if (app->focus_idle_id == 0)
+        app->focus_idle_id = g_idle_add_full(
+            G_PRIORITY_DEFAULT_IDLE, focus_active_term_idle, app, NULL);
+}
+
 static void on_nb_switch_page(GtkNotebook *nb, GtkWidget *page, guint pnum, gpointer user_data)
 {
     (void)nb; (void)page; (void)pnum;
     AppState *app = (AppState *)user_data;
     schedule_size_update(app);
-    if (app) app->focus_retry = 0;
-    if (app && app->focus_idle_id == 0) {
-        app->focus_idle_id = g_idle_add_full(
-            G_PRIORITY_DEFAULT_IDLE, focus_active_term_idle, app, NULL);
+    schedule_term_focus(app);
+}
+
+/* ---------- Tab numbering, quick jump, toolbar toggle ---------- */
+static void renumber_tabs(AppState *app)
+{
+    if (!app || !app->notebook || !app->tabs) return;
+    int n = gtk_notebook_get_n_pages(GTK_NOTEBOOK(app->notebook));
+    for (int i = 0; i < n; i++) {
+        GtkWidget *page = gtk_notebook_get_nth_page(GTK_NOTEBOOK(app->notebook), i);
+        TabSession *t = g_hash_table_lookup(app->tabs, page);
+        if (!t || !t->num_label) continue;
+        char buf[8];
+        g_snprintf(buf, sizeof(buf), "%d", i + 1);
+        gtk_label_set_text(GTK_LABEL(t->num_label), buf);
+        if (t->header_evbox) {
+            char *tip = (i < 10)
+                ? g_strdup_printf("Alt+%d", (i + 1) % 10)
+                : g_strdup_printf("Ctrl+Shift+G \u2192 %d", i + 1);
+            gtk_widget_set_tooltip_text(t->header_evbox, tip);
+            g_free(tip);
+        }
     }
+}
+
+static void goto_tab_index(AppState *app, int idx)
+{
+    int n = gtk_notebook_get_n_pages(GTK_NOTEBOOK(app->notebook));
+    if (idx < 0 || idx >= n) return;
+    gtk_notebook_set_current_page(GTK_NOTEBOOK(app->notebook), idx);
+    schedule_term_focus(app);
+}
+
+static void apply_toolbar_visibility(AppState *app)
+{
+    if (!app || !app->toolbar || !app->notebook) return;
+    int n = gtk_notebook_get_n_pages(GTK_NOTEBOOK(app->notebook));
+    /* Always visible with no tab open (nothing else to click), or while peeking. */
+    gtk_widget_set_visible(app->toolbar, !app->toolbar_pref_hidden || app->toolbar_peek || n == 0);
+}
+
+static void toggle_toolbar(AppState *app)
+{
+    if (gtk_notebook_get_n_pages(GTK_NOTEBOOK(app->notebook)) == 0) {
+        set_status(app, TR(app, "열린 탭이 없을 때는 메뉴바가 항상 표시됩니다.",
+                           "The toolbar is always shown while no tab is open."));
+        return;
+    }
+    app->toolbar_peek = FALSE;
+    app->toolbar_pref_hidden = !app->toolbar_pref_hidden;
+    apply_toolbar_visibility(app);
+    set_status(app, app->toolbar_pref_hidden
+        ? TR(app, "메뉴바 숨김 — Ctrl+Shift+M 으로 다시 표시, Ctrl+Shift+T 로 주소 입력",
+             "Toolbar hidden — Ctrl+Shift+M to show, Ctrl+Shift+T to type an address")
+        : TR(app, "메뉴바 표시", "Toolbar shown"));
+    schedule_term_focus(app);
+}
+
+typedef struct {
+    AppState *app;
+    GtkWidget *win;
+    GtkWidget *entry;
+    GtkWidget *list;
+} GotoCtx;
+
+static void goto_finish(GotoCtx *c, int idx)
+{
+    AppState *app = c->app;
+    gtk_widget_destroy(c->win);   /* frees ctx via "destroy" */
+    if (idx >= 0) goto_tab_index(app, idx);
+}
+
+static gboolean goto_filter(GtkListBoxRow *row, gpointer user_data)
+{
+    GotoCtx *c = (GotoCtx *)user_data;
+    const char *q = gtk_entry_get_text(GTK_ENTRY(c->entry));
+    if (!q || !*q) return TRUE;
+    const char *hay = g_object_get_data(G_OBJECT(row), "hay");
+    char *ql = g_utf8_strdown(q, -1);
+    gboolean ok = hay && strstr(hay, ql) != NULL;
+    g_free(ql);
+    return ok;
+}
+
+static void goto_select_first_visible(GotoCtx *c)
+{
+    for (int i = 0; ; i++) {
+        GtkListBoxRow *r = gtk_list_box_get_row_at_index(GTK_LIST_BOX(c->list), i);
+        if (!r) break;
+        if (gtk_widget_get_child_visible(GTK_WIDGET(r))) {
+            gtk_list_box_select_row(GTK_LIST_BOX(c->list), r);
+            return;
+        }
+    }
+    gtk_list_box_unselect_all(GTK_LIST_BOX(c->list));
+}
+
+static void goto_on_entry_changed(GtkEditable *e, gpointer user_data)
+{
+    (void)e;
+    GotoCtx *c = (GotoCtx *)user_data;
+    gtk_list_box_invalidate_filter(GTK_LIST_BOX(c->list));
+    goto_select_first_visible(c);
+}
+
+static void goto_move(GotoCtx *c, int dir)
+{
+    GtkListBoxRow *cur = gtk_list_box_get_selected_row(GTK_LIST_BOX(c->list));
+    int i = cur ? gtk_list_box_row_get_index(cur) : (dir > 0 ? -1 : (int)1e6);
+    for (int step = 0; step < 1000; step++) {
+        i += dir;
+        if (i < 0) return;
+        GtkListBoxRow *r = gtk_list_box_get_row_at_index(GTK_LIST_BOX(c->list), i);
+        if (!r) return;
+        if (gtk_widget_get_child_visible(GTK_WIDGET(r))) {
+            gtk_list_box_select_row(GTK_LIST_BOX(c->list), r);
+            return;
+        }
+    }
+}
+
+static void goto_on_activate(GtkWidget *w, gpointer user_data)
+{
+    (void)w;
+    GotoCtx *c = (GotoCtx *)user_data;
+    const char *q = gtk_entry_get_text(GTK_ENTRY(c->entry));
+    int n = gtk_notebook_get_n_pages(GTK_NOTEBOOK(c->app->notebook));
+    if (q && *q) {
+        gboolean digits = TRUE;
+        for (const char *p = q; *p; p++) if (!g_ascii_isdigit(*p)) { digits = FALSE; break; }
+        if (digits) {                      /* "15" + Enter -> tab 15 */
+            int num = atoi(q);
+            if (num >= 1 && num <= n) { goto_finish(c, num - 1); return; }
+        }
+    }
+    GtkListBoxRow *r = gtk_list_box_get_selected_row(GTK_LIST_BOX(c->list));
+    goto_finish(c, r ? GPOINTER_TO_INT(g_object_get_data(G_OBJECT(r), "idx")) : -1);
+}
+
+static void goto_on_row_activated(GtkListBox *lb, GtkListBoxRow *row, gpointer user_data)
+{
+    (void)lb;
+    goto_finish((GotoCtx *)user_data, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "idx")));
+}
+
+static gboolean goto_on_key(GtkWidget *w, GdkEventKey *ev, gpointer user_data)
+{
+    (void)w;
+    GotoCtx *c = (GotoCtx *)user_data;
+    if (ev->keyval == GDK_KEY_Escape) { goto_finish(c, -1); return TRUE; }
+    if (ev->keyval == GDK_KEY_Down)   { goto_move(c, +1); return TRUE; }
+    if (ev->keyval == GDK_KEY_Up)     { goto_move(c, -1); return TRUE; }
+    return FALSE;
+}
+
+static void goto_on_destroy(GtkWidget *w, gpointer user_data)
+{
+    (void)w;
+    GotoCtx *c = (GotoCtx *)user_data;
+    c->app->goto_win = NULL;
+    g_free(c);
+}
+
+/* Ctrl+Shift+G: small "go to tab" picker (type a number or part of a name). */
+static void open_goto_tab(AppState *app)
+{
+    if (app->goto_win) { gtk_window_present(GTK_WINDOW(app->goto_win)); return; }
+    int n = gtk_notebook_get_n_pages(GTK_NOTEBOOK(app->notebook));
+    if (n == 0) return;
+
+    GotoCtx *c = g_new0(GotoCtx, 1);
+    c->app = app;
+    c->win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    app->goto_win = c->win;
+    gtk_window_set_transient_for(GTK_WINDOW(c->win), GTK_WINDOW(app->window));
+    gtk_window_set_modal(GTK_WINDOW(c->win), TRUE);
+    gtk_window_set_decorated(GTK_WINDOW(c->win), FALSE);
+    gtk_window_set_type_hint(GTK_WINDOW(c->win), GDK_WINDOW_TYPE_HINT_DIALOG);
+    gtk_window_set_position(GTK_WINDOW(c->win), GTK_WIN_POS_CENTER_ON_PARENT);
+    gtk_window_set_default_size(GTK_WINDOW(c->win), 440, 320);
+    gtk_style_context_add_class(gtk_widget_get_style_context(c->win), "bz-goto");
+
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 8);
+    gtk_container_add(GTK_CONTAINER(c->win), box);
+
+    c->entry = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(c->entry),
+        TR(app, "탭 번호 또는 이름 입력 후 Enter (Esc 취소)",
+           "Type a tab number or name, then Enter (Esc to cancel)"));
+    gtk_box_pack_start(GTK_BOX(box), c->entry, FALSE, FALSE, 0);
+
+    GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(sw, TRUE);
+    c->list = gtk_list_box_new();
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(c->list), GTK_SELECTION_SINGLE);
+    gtk_container_add(GTK_CONTAINER(sw), c->list);
+    gtk_box_pack_start(GTK_BOX(box), sw, TRUE, TRUE, 0);
+
+    int cur = gtk_notebook_get_current_page(GTK_NOTEBOOK(app->notebook));
+    for (int i = 0; i < n; i++) {
+        GtkWidget *page = gtk_notebook_get_nth_page(GTK_NOTEBOOK(app->notebook), i);
+        TabSession *t = g_hash_table_lookup(app->tabs, page);
+        if (!t) continue;
+        const char *tgt = (t->target && t->target[0]) ? t->target : "";
+        char *e1 = g_markup_escape_text(t->title ? t->title : "", -1);
+        char *e2 = g_markup_escape_text(tgt, -1);
+        char *mk = g_strdup_printf("<b>%2d</b>  %s%s  <span foreground='#8ea3b8'>%s%s</span>",
+                                   i + 1, i == cur ? "\u25cf " : "", e1,
+                                   t->kind == TAB_PSCP ? "[PSCP] " : "", e2);
+        GtkWidget *lbl = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(lbl), mk);
+        gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+        gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
+        gtk_widget_set_margin_start(lbl, 6);
+        gtk_widget_set_margin_end(lbl, 6);
+        gtk_widget_set_margin_top(lbl, 3);
+        gtk_widget_set_margin_bottom(lbl, 3);
+        GtkWidget *row = gtk_list_box_row_new();
+        gtk_container_add(GTK_CONTAINER(row), lbl);
+        char *raw = g_strdup_printf("%d %s %s", i + 1, t->title ? t->title : "", tgt);
+        char *hay = g_utf8_strdown(raw, -1);
+        g_free(raw);
+        g_object_set_data(G_OBJECT(row), "idx", GINT_TO_POINTER(i));
+        g_object_set_data_full(G_OBJECT(row), "hay", hay, g_free);
+        gtk_list_box_insert(GTK_LIST_BOX(c->list), row, -1);
+        g_free(mk); g_free(e1); g_free(e2);
+    }
+    gtk_list_box_set_filter_func(GTK_LIST_BOX(c->list), goto_filter, c, NULL);
+    g_signal_connect(c->entry, "changed", G_CALLBACK(goto_on_entry_changed), c);
+    g_signal_connect(c->entry, "activate", G_CALLBACK(goto_on_activate), c);
+    g_signal_connect(c->entry, "key-press-event", G_CALLBACK(goto_on_key), c);
+    g_signal_connect(c->win, "key-press-event", G_CALLBACK(goto_on_key), c);
+    g_signal_connect(c->list, "row-activated", G_CALLBACK(goto_on_row_activated), c);
+    g_signal_connect(c->win, "destroy", G_CALLBACK(goto_on_destroy), c);
+
+    gtk_widget_show_all(c->win);
+    GtkListBoxRow *cr = gtk_list_box_get_row_at_index(GTK_LIST_BOX(c->list), cur);
+    if (cr) gtk_list_box_select_row(GTK_LIST_BOX(c->list), cr);
+    gtk_widget_grab_focus(c->entry);
 }
 
 static void on_term_sock_alloc(GtkWidget *w, GtkAllocation *alloc, gpointer user_data)
@@ -3437,6 +3719,21 @@ static gboolean on_tab_header_press(GtkWidget *w, GdkEventButton *ev, gpointer u
 
 static void open_tab(AppState *app, TabSession *tab)
 {
+    if ((int)g_hash_table_size(app->tabs) >= app->max_tabs) {
+        char *m = g_strdup_printf(
+            TR(app, "탭은 최대 %d개까지 열 수 있습니다. 사용하지 않는 탭을 닫아 주세요.",
+               "You can open up to %d tabs. Please close some tabs first."), app->max_tabs);
+        set_status(app, m);
+        GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(app->window), GTK_DIALOG_MODAL,
+                                              GTK_MESSAGE_WARNING, GTK_BUTTONS_OK, "%s", m);
+        gtk_dialog_run(GTK_DIALOG(d));
+        gtk_widget_destroy(d);
+        g_free(m);
+        tab_unref(tab);   /* never added to app->tabs */
+        return;
+    }
+    app->toolbar_peek = FALSE;
+
     GtkWidget *container = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     tab->container = container;
 
@@ -3446,13 +3743,21 @@ static void open_tab(AppState *app, TabSession *tab)
     gtk_style_context_add_class(gtk_widget_get_style_context(hbox), "bz-tab-inner");
     gtk_container_add(GTK_CONTAINER(evbox), hbox);
 
+    GtkWidget *num = gtk_label_new("");
+    gtk_label_set_width_chars(GTK_LABEL(num), 2);
+    gtk_label_set_xalign(GTK_LABEL(num), 1.0f);
+    gtk_widget_set_valign(num, GTK_ALIGN_CENTER);
+    gtk_style_context_add_class(gtk_widget_get_style_context(num), "bz-tab-num");
+
     GtkWidget *dot = gtk_label_new("●");
     gtk_widget_set_valign(dot, GTK_ALIGN_CENTER);
 
     GtkWidget *lbl = gtk_label_new(tab->title);
     gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
     gtk_label_set_single_line_mode(GTK_LABEL(lbl), TRUE);
-    gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_NONE);
+    gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);   /* keep many tabs visible */
+    gtk_label_set_width_chars(GTK_LABEL(lbl), 10);
+    gtk_label_set_max_width_chars(GTK_LABEL(lbl), 16);
     gtk_widget_set_valign(lbl, GTK_ALIGN_CENTER);
     gtk_style_context_add_class(gtk_widget_get_style_context(lbl), "bz-tab-title");
 
@@ -3463,6 +3768,7 @@ static void open_tab(AppState *app, TabSession *tab)
     gtk_style_context_add_class(gtk_widget_get_style_context(btn_close), "bz-tab-close");
     g_signal_connect(btn_close, "clicked", G_CALLBACK(on_tab_close_clicked), tab);
 
+    gtk_box_pack_start(GTK_BOX(hbox), num, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hbox), dot, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hbox), lbl, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hbox), btn_close, FALSE, FALSE, 0);
@@ -3470,6 +3776,8 @@ static void open_tab(AppState *app, TabSession *tab)
     gtk_widget_show_all(evbox);
 
     tab->header_box = hbox;
+    tab->header_evbox = evbox;
+    tab->num_label = num;
     tab->dot_label = dot;
     tab->title_label = lbl;
 
@@ -4643,6 +4951,11 @@ static void register_forwarded_shortcuts(AppState *app)
 {
     static const struct { guint key; GdkModifierType mod; } keys[] = {
         { GDK_KEY_F9, 0 },
+        { GDK_KEY_1, GDK_MOD1_MASK }, { GDK_KEY_2, GDK_MOD1_MASK }, { GDK_KEY_3, GDK_MOD1_MASK },
+        { GDK_KEY_4, GDK_MOD1_MASK }, { GDK_KEY_5, GDK_MOD1_MASK }, { GDK_KEY_6, GDK_MOD1_MASK },
+        { GDK_KEY_7, GDK_MOD1_MASK }, { GDK_KEY_8, GDK_MOD1_MASK }, { GDK_KEY_9, GDK_MOD1_MASK },
+        { GDK_KEY_0, GDK_MOD1_MASK },
+        { GDK_KEY_g, GDK_CONTROL_MASK | GDK_SHIFT_MASK }, { GDK_KEY_m, GDK_CONTROL_MASK | GDK_SHIFT_MASK },
         { GDK_KEY_Page_Down, GDK_CONTROL_MASK }, { GDK_KEY_Page_Up, GDK_CONTROL_MASK },
         { GDK_KEY_t, GDK_CONTROL_MASK | GDK_SHIFT_MASK }, { GDK_KEY_w, GDK_CONTROL_MASK | GDK_SHIFT_MASK },
         { GDK_KEY_d, GDK_CONTROL_MASK | GDK_SHIFT_MASK }, { GDK_KEY_r, GDK_CONTROL_MASK | GDK_SHIFT_MASK },
@@ -4677,13 +4990,32 @@ static gboolean on_window_key_press(GtkWidget *w, GdkEventKey *ev, gpointer user
         on_toggle_sidebar(NULL, app);
         return TRUE;
     }
+    if (key == GDK_KEY_Escape && app->toolbar_peek) {   /* end temporary toolbar peek */
+        app->toolbar_peek = FALSE;
+        apply_toolbar_visibility(app);
+        schedule_term_focus(app);
+        return TRUE;
+    }
+    /* Alt+1..9 -> tab 1..9, Alt+0 -> tab 10 (11+: Ctrl+Shift+G) */
+    if ((ev->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK | GDK_MOD1_MASK)) == GDK_MOD1_MASK &&
+        key >= GDK_KEY_0 && key <= GDK_KEY_9) {
+        int idx = (key == GDK_KEY_0) ? 9 : (int)(key - GDK_KEY_1);
+        goto_tab_index(app, idx);
+        return TRUE;
+    }
     if (state == GDK_CONTROL_MASK) {
         if (key == GDK_KEY_Page_Down) { gtk_notebook_next_page(GTK_NOTEBOOK(app->notebook)); return TRUE; }
         if (key == GDK_KEY_Page_Up)   { gtk_notebook_prev_page(GTK_NOTEBOOK(app->notebook)); return TRUE; }
     }
     if (state == (GDK_CONTROL_MASK | GDK_SHIFT_MASK)) {
         TabSession *cur = get_current_tab(app);
-        if (key == GDK_KEY_T || key == GDK_KEY_t) { gtk_widget_grab_focus(app->qc_target); return TRUE; }
+        if (key == GDK_KEY_T || key == GDK_KEY_t) {
+            if (app->toolbar_pref_hidden) { app->toolbar_peek = TRUE; apply_toolbar_visibility(app); }
+            gtk_widget_grab_focus(app->qc_target);
+            return TRUE;
+        }
+        if (key == GDK_KEY_G || key == GDK_KEY_g) { open_goto_tab(app); return TRUE; }
+        if (key == GDK_KEY_M || key == GDK_KEY_m) { toggle_toolbar(app); return TRUE; }
         if ((key == GDK_KEY_W || key == GDK_KEY_w) && cur) { close_tab(cur, FALSE); return TRUE; }
         if ((key == GDK_KEY_D || key == GDK_KEY_d) && cur) { duplicate_tab(cur); return TRUE; }
         if ((key == GDK_KEY_R || key == GDK_KEY_r) && cur && cur->kind == TAB_TERMINAL) { reconnect_tab(cur); return TRUE; }
@@ -4764,6 +5096,7 @@ static void build_ui(AppState *app)
 
     /* Top toolbar */
     GtkWidget *toolbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    app->toolbar = toolbar;
     gtk_style_context_add_class(gtk_widget_get_style_context(toolbar), "bz-toolbar");
     gtk_box_pack_start(GTK_BOX(root), toolbar, FALSE, FALSE, 0);
 
@@ -4914,6 +5247,7 @@ static void build_ui(AppState *app)
         gtk_overlay_set_overlay_pass_through(GTK_OVERLAY(ov), app->empty_hint, TRUE);
         g_signal_connect(app->notebook, "page-added", G_CALLBACK(on_nb_pages_changed), app);
         g_signal_connect(app->notebook, "page-removed", G_CALLBACK(on_nb_pages_changed), app);
+        g_signal_connect(app->notebook, "page-reordered", G_CALLBACK(on_nb_pages_changed), app);
         gtk_paned_pack2(GTK_PANED(app->paned), ov, TRUE, TRUE);
         update_empty_hint(app);
     }
@@ -5003,6 +5337,12 @@ int main(int argc, char **argv)
     app.session_host_map = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     app.bookmarks = g_ptr_array_new_with_free_func(free_bookmark);
     app.xdotool_bin = g_find_program_in_path("xdotool");
+    app.max_tabs = BZ_MAX_TABS_DEFAULT;
+    {
+        const char *mt = g_getenv("BZPUTTY_MAX_TABS");
+        int v = mt ? atoi(mt) : 0;
+        if (v >= 1 && v <= BZ_MAX_TABS_LIMIT) app.max_tabs = v;
+    }
 
     load_settings(&app);
     resolve_ui_lang(&app);
