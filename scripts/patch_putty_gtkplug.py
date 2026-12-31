@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """
-PuTTY 0.85 Unix GTK3 소스에 최소 GtkPlug 임베딩 훅을 추가하는 패치 스크립트.
+[EN] Adds minimal bzputty hooks to the PuTTY 0.85 Unix GTK3 source: GtkPlug embedding
+(PUTTY_PLUG_XID), title sync (PUTTY_EMIT_TITLE) and connection-error popup suppression
+(PUTTY_NO_FATAL_POPUP). Without those environment variables PuTTY behaves exactly like
+the original. Use --dry-run to preview and --revert to undo.
+
+[KO] PuTTY 0.85 Unix GTK3 소스에 최소 GtkPlug 임베딩 훅을 추가하는 패치 스크립트.
 - 창 생성 파일(main-gtk-application.c, main-gtk-simple.c): BZPUTTY_HOOK_CREATE
 - 창 제목 파일(window.c): BZPUTTY_HOOK_TITLE (GTK_IS_PLUG 기반, 파일 간 전역 공유 불필요)
-- PUTTY_PLUG_XID 환경변수가 없을 때는 기존 PuTTY와 100% 동일하게 동작
+- 연결 치명 오류 팝업 억제(window.c): PUTTY_NO_FATAL_POPUP=1 일 때만 팝업 대신
+  stdout 으로 "BZ_FATAL:<메시지>" 를 출력하고 창을 닫음
+- PUTTY_PLUG_XID / PUTTY_NO_FATAL_POPUP 환경변수가 없을 때는 기존 PuTTY와 100% 동일하게 동작
 """
 
 import argparse
@@ -193,6 +200,30 @@ static void bzputty_gtk_window_set_title(GtkWindow *win, const char *title)
 
 #define gtk_window_set_title bzputty_gtk_window_set_title
 
+/*
+ * PUTTY_NO_FATAL_POPUP=1: report a connection-fatal error to the parent as a
+ * single "BZ_FATAL:<message>" line on stdout instead of showing a modal dialog.
+ * Returns true when the popup was suppressed (caller must then tear down).
+ */
+G_GNUC_UNUSED
+static bool bzputty_suppress_fatal_popup(const char *msg)
+{
+    const char *env = g_getenv("PUTTY_NO_FATAL_POPUP");
+    const char *p;
+
+    if (!env || strcmp(env, "1") != 0)
+        return false;
+
+    fputs("BZ_FATAL:", stdout);
+    for (p = msg ? msg : ""; *p != '\0'; p++)
+        fputc((*p == '\n' || *p == '\r') ? ' ' : *p, stdout);
+    fputc('\n', stdout);
+    fflush(stdout);
+    if (ferror(stdout))
+        clearerr(stdout);
+    return true;
+}
+
 #endif /* BZPUTTY_HOOK_TITLE */
 
 #endif /* BZPUTTY_PLUG_H */
@@ -278,6 +309,43 @@ def find_safe_insert_index(lines):
             )
 
     return last_top_include_or_endif
+
+
+FATAL_FUNC_RE = re.compile(
+    r"(static void gtk_seat_connection_fatal\(Seat \*seat, const char \*msg\)\s*\{\s*"
+    r"GtkFrontend \*inst = container_of\(seat, GtkFrontend, seat\);\n)"
+)
+FATAL_MARK = "bzputty_suppress_fatal_popup("
+FATAL_HOOK = (
+    "    if (bzputty_suppress_fatal_popup(msg)) {\n"
+    "        inst->exited = true;   /* suppress normal exit handling */\n"
+    "        queue_toplevel_callback(connection_fatal_callback, inst);\n"
+    "        queue_toplevel_callback(post_fatal_message_box_toplevel, inst);\n"
+    "        return;\n"
+    "    }\n"
+)
+
+
+def patch_fatal_popup(path: Path, dry_run: bool):
+    """window.c 의 gtk_seat_connection_fatal() 에 팝업 억제 훅 삽입."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if FATAL_MARK in text:
+        print(f"  - unix/{path.name}: 팝업 억제 훅 이미 적용됨")
+        return True
+    m = FATAL_FUNC_RE.search(text)
+    if not m:
+        print(f"[오류] unix/{path.name}: gtk_seat_connection_fatal() 을 찾지 못했습니다.", file=sys.stderr)
+        return False
+    print(f"  - unix/{path.name}: gtk_seat_connection_fatal() 팝업 억제 훅 삽입")
+    if dry_run:
+        return True
+    backup = path.with_suffix(path.suffix + ".orig")
+    if not backup.exists():
+        shutil.copy2(path, backup)
+        print(f"[백업] unix/{backup.name}")
+    path.write_text(text[: m.end()] + FATAL_HOOK + text[m.end():], encoding="utf-8")
+    print(f"[패치 완료] unix/{path.name} (팝업 억제)")
+    return True
 
 
 def print_app_diagnostics(path: Path):
@@ -368,7 +436,10 @@ def main():
         if path.name == "main-gtk-application.c":
             print_app_diagnostics(path)
 
+    has_title_hook = window_c.exists() and "BZPUTTY_HOOK_TITLE" in plan.get(window_c, set())
     if args.dry_run:
+        if has_title_hook:
+            patch_fatal_popup(window_c, True)
         print("\n(--dry-run 모드: 실제 파일은 변경하지 않았습니다.)")
         return 0
 
@@ -384,6 +455,10 @@ def main():
         lines.insert(idx, block)
         path.write_text("".join(lines), encoding="utf-8")
         print(f"[패치 완료] unix/{path.name}")
+
+    # include 삽입이 끝난 뒤에 함수 본문 훅을 적용 (먼저 쓰면 위 루프가 덮어씀)
+    if has_title_hook and not patch_fatal_popup(window_c, False):
+        return 3
 
     return 0
 

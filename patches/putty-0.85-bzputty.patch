@@ -1,7 +1,7 @@
 diff -ruN a/unix/bzputty_plug.h b/unix/bzputty_plug.h
 --- /dev/null
 +++ b/unix/bzputty_plug.h
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,206 @@
 +#ifndef BZPUTTY_PLUG_H
 +#define BZPUTTY_PLUG_H
 +
@@ -181,6 +181,30 @@ diff -ruN a/unix/bzputty_plug.h b/unix/bzputty_plug.h
 +
 +#define gtk_window_set_title bzputty_gtk_window_set_title
 +
++/*
++ * PUTTY_NO_FATAL_POPUP=1: report a connection-fatal error to the parent as a
++ * single "BZ_FATAL:<message>" line on stdout instead of showing a modal dialog.
++ * Returns true when the popup was suppressed (caller must then tear down).
++ */
++G_GNUC_UNUSED
++static bool bzputty_suppress_fatal_popup(const char *msg)
++{
++    const char *env = g_getenv("PUTTY_NO_FATAL_POPUP");
++    const char *p;
++
++    if (!env || strcmp(env, "1") != 0)
++        return false;
++
++    fputs("BZ_FATAL:", stdout);
++    for (p = msg ? msg : ""; *p != '\0'; p++)
++        fputc((*p == '\n' || *p == '\r') ? ' ' : *p, stdout);
++    fputc('\n', stdout);
++    fflush(stdout);
++    if (ferror(stdout))
++        clearerr(stdout);
++    return true;
++}
++
 +#endif /* BZPUTTY_HOOK_TITLE */
 +
 +#endif /* BZPUTTY_PLUG_H */
@@ -223,3 +247,16 @@ diff -ruN a/unix/window.c b/unix/window.c
  GdkAtom compound_text_atom, utf8_string_atom;
  static GdkAtom clipboard_atom
  #if GTK_CHECK_VERSION(2,0,0) /* GTK1 will have to fill this in at startup */
+@@ -270,6 +273,12 @@
+ static void gtk_seat_connection_fatal(Seat *seat, const char *msg)
+ {
+     GtkFrontend *inst = container_of(seat, GtkFrontend, seat);
++    if (bzputty_suppress_fatal_popup(msg)) {
++        inst->exited = true;   /* suppress normal exit handling */
++        queue_toplevel_callback(connection_fatal_callback, inst);
++        queue_toplevel_callback(post_fatal_message_box_toplevel, inst);
++        return;
++    }
+     if (conf_get_int(inst->conf, CONF_close_on_exit) == FORCE_ON) {
+         fatal_message_box(inst, msg);
+     } else {

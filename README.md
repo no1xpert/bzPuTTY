@@ -1,5 +1,7 @@
 # bzPuTTY
 
+**한국어** · [English](README.en.md)
+
 GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP** 파일 전송 GUI 프런트엔드입니다.
 
 ## 주요 기능
@@ -60,7 +62,7 @@ cmake --build build -j"$(nproc)" --target putty pscp
 - `unix/bzputty_plug.h` (추가)
 - `unix/main-gtk-application.c` (수정)
 - `unix/main-gtk-simple.c` (수정)
-- `unix/window.c` (수정)
+- `unix/window.c` (수정: 제목 동기화 + 연결 오류 팝업 억제)
 
 ### 방법 2. 패치 스크립트 (대안)
 
@@ -107,12 +109,14 @@ make clean && make && make install
 │   └── patch_putty_gtkplug.py      # 같은 변경을 적용하는 대안 스크립트
 ├── .gitignore
 ├── LICENSE
-└── README.md
+├── README.md                       # 한국어
+└── README.en.md                    # English
 ```
 
 ## 참고
 
-- `bzputty.c`에는 `putty` 비정상 종료 팝업 억제 연동용 수신부(`PUTTY_NO_FATAL_POPUP`, `BZ_FATAL:`)가 있으나, 이에 대응하는 PuTTY 측 패치는 `patches/putty-0.85-bzputty.patch`에 포함되어 있지 않습니다. 팝업 억제가 필요하면 별도 패치가 필요합니다.
+- 접속 실패 등 PuTTY의 치명 오류 팝업은 `bzputty`가 띄운 터미널에서만 억제됩니다(`PUTTY_NO_FATAL_POPUP=1`). 팝업 대신 해당 탭에 `세션이 종료되었습니다: <사유>` 배너와 재접속/탭 닫기 버튼이 표시됩니다. 독립 실행한 `putty`는 원본과 동일하게 팝업을 띄웁니다.
+- 이전 버전의 스크립트로 패치한 소스 트리에는 `python3 scripts/patch_putty_gtkplug.py <소스 경로>`를 다시 실행하면 팝업 억제만 추가로 적용됩니다.
 
 ## 홈페이지
 
