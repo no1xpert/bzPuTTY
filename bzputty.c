@@ -742,12 +742,14 @@ static void update_empty_hint(AppState *app)
           "<span foreground='#5f7388'>Type an address above and press Enter\n"
           "or press <b>F9</b> to pick a saved session\n\n"
           "Ctrl+Shift+T  Address bar   ·   Ctrl+Shift+W  Close tab\n"
-          "Ctrl+Shift+D  Duplicate     ·   Ctrl+PgUp/PgDn  Switch tab</span>"
+          "Ctrl+Shift+D  Duplicate     ·   Ctrl+PgUp/PgDn  Switch tab\n"
+          "Ctrl+Shift+H  Hide toolbar   ·   Ctrl+Shift+G  Go to tab</span>"
         : "<span size='x-large' foreground='#8ea3b8'>열린 세션이 없습니다</span>\n\n"
           "<span foreground='#5f7388'>위 입력창에 주소를 입력하고 Enter 를 누르거나\n"
           "<b>F9</b> 로 저장된 세션을 선택하세요\n\n"
           "Ctrl+Shift+T  주소 입력   ·   Ctrl+Shift+W  탭 닫기\n"
-          "Ctrl+Shift+D  탭 복제     ·   Ctrl+PgUp/PgDn  탭 전환</span>");
+          "Ctrl+Shift+D  탭 복제     ·   Ctrl+PgUp/PgDn  탭 전환\n"
+          "Ctrl+Shift+H  메뉴바 숨김  ·   Ctrl+Shift+G  탭 찾기</span>");
     gtk_widget_set_visible(app->empty_hint,
         gtk_notebook_get_n_pages(GTK_NOTEBOOK(app->notebook)) == 0);
 }
