@@ -1820,6 +1820,7 @@ static void on_browse_clicked(GtkButton *btn, gpointer user_data)
     GtkEntry *entry = GTK_ENTRY(user_data);
     gboolean is_folder = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(btn), "is-folder"));
     const char *dlg_title = g_object_get_data(G_OBJECT(btn), "dlg-title");
+    AppState *bapp = g_object_get_data(G_OBJECT(btn), "app");
     GtkWidget *top = gtk_widget_get_toplevel(GTK_WIDGET(btn));
 
     GtkFileChooserAction action = is_folder
@@ -1827,11 +1828,11 @@ static void on_browse_clicked(GtkButton *btn, gpointer user_data)
         : GTK_FILE_CHOOSER_ACTION_OPEN;
 
     GtkWidget *dlg = gtk_file_chooser_dialog_new(
-        dlg_title ? dlg_title : "선택",
+        dlg_title ? dlg_title : TR(bapp, "선택", "Select"),
         GTK_IS_WINDOW(top) ? GTK_WINDOW(top) : NULL,
         action,
-        "_취소", GTK_RESPONSE_CANCEL,
-        "_선택", GTK_RESPONSE_ACCEPT,
+        TR(bapp, "_취소", "_Cancel"), GTK_RESPONSE_CANCEL,
+        TR(bapp, "_선택", "_Select"), GTK_RESPONSE_ACCEPT,
         NULL);
 
     const char *cur = gtk_entry_get_text(entry);
@@ -1887,11 +1888,11 @@ static void on_auto_detect_paths(GtkButton *btn, gpointer user_data)
 static void open_paths_dialog(AppState *app)
 {
     GtkWidget *dlg = gtk_dialog_new_with_buttons(
-        "PuTTY / PSCP 실행 파일 경로 설정",
+        TR(app, "PuTTY / PSCP 실행 파일 경로 설정", "PuTTY / PSCP Executable Paths"),
         GTK_WINDOW(app->window),
         GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-        "_취소", GTK_RESPONSE_CANCEL,
-        "_저장", GTK_RESPONSE_OK,
+        TR(app, "_취소", "_Cancel"), GTK_RESPONSE_CANCEL,
+        TR(app, "_저장", "_Save"), GTK_RESPONSE_OK,
         NULL);
     gtk_window_set_default_size(GTK_WINDOW(dlg), 620, -1);
 
@@ -1905,9 +1906,11 @@ static void open_paths_dialog(AppState *app)
     gtk_widget_set_margin_bottom(grid, 12);
     gtk_box_pack_start(GTK_BOX(content), grid, TRUE, TRUE, 0);
 
-    GtkWidget *hint = gtk_label_new(
+    GtkWidget *hint = gtk_label_new(TR(app,
         "기본 탐색 경로에서 실행되지 않거나 별도 빌드 바이너리를 사용할 때 절대 경로를 지정하세요.\n"
-        "설정은 ~/.config/bzputty/settings.conf 에 저장됩니다.");
+        "설정은 ~/.config/bzputty/settings.conf 에 저장됩니다.",
+        "Set absolute paths if the binaries are not found automatically or you use a separate build.\n"
+        "Settings are saved in ~/.config/bzputty/settings.conf."));
     gtk_label_set_xalign(GTK_LABEL(hint), 0.0f);
     gtk_grid_attach(GTK_GRID(grid), hint, 0, 0, 3, 1);
 
@@ -1915,11 +1918,12 @@ static void open_paths_dialog(AppState *app)
     gtk_entry_set_text(GTK_ENTRY(e_putty), app->putty_bin ? app->putty_bin : "");
     gtk_widget_set_hexpand(e_putty, TRUE);
     gtk_style_context_add_class(gtk_widget_get_style_context(e_putty), "bz-mono");
-    GtkWidget *b_putty = gtk_button_new_with_label("찾아보기...");
-    g_object_set_data(G_OBJECT(b_putty), "dlg-title", "putty 실행 파일 선택");
+    GtkWidget *b_putty = gtk_button_new_with_label(TR(app, "찾아보기...", "Browse..."));
+    g_object_set_data(G_OBJECT(b_putty), "dlg-title", (gpointer)TR(app, "putty 실행 파일 선택", "Select putty executable"));
+    g_object_set_data(G_OBJECT(b_putty), "app", app);
     g_signal_connect(b_putty, "clicked", G_CALLBACK(on_browse_clicked), e_putty);
 
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("putty 경로:"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(TR(app, "putty 경로:", "putty path:")), 0, 1, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), e_putty, 1, 1, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), b_putty, 2, 1, 1, 1);
 
@@ -1927,16 +1931,17 @@ static void open_paths_dialog(AppState *app)
     gtk_entry_set_text(GTK_ENTRY(e_pscp), app->pscp_bin ? app->pscp_bin : "");
     gtk_widget_set_hexpand(e_pscp, TRUE);
     gtk_style_context_add_class(gtk_widget_get_style_context(e_pscp), "bz-mono");
-    GtkWidget *b_pscp = gtk_button_new_with_label("찾아보기...");
-    g_object_set_data(G_OBJECT(b_pscp), "dlg-title", "pscp 실행 파일 선택");
+    GtkWidget *b_pscp = gtk_button_new_with_label(TR(app, "찾아보기...", "Browse..."));
+    g_object_set_data(G_OBJECT(b_pscp), "dlg-title", (gpointer)TR(app, "pscp 실행 파일 선택", "Select pscp executable"));
+    g_object_set_data(G_OBJECT(b_pscp), "app", app);
     g_signal_connect(b_pscp, "clicked", G_CALLBACK(on_browse_clicked), e_pscp);
 
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("pscp 경로:"), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(TR(app, "pscp 경로:", "pscp path:")), 0, 2, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), e_pscp, 1, 2, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), b_pscp, 2, 2, 1, 1);
 
     PathDlgCtx ctx = { app, e_putty, e_pscp };
-    GtkWidget *btn_auto = gtk_button_new_with_label("자동 탐색으로 채우기");
+    GtkWidget *btn_auto = gtk_button_new_with_label(TR(app, "자동 탐색으로 채우기", "Auto-detect"));
     g_signal_connect(btn_auto, "clicked", G_CALLBACK(on_auto_detect_paths), &ctx);
     gtk_grid_attach(GTK_GRID(grid), btn_auto, 1, 3, 2, 1);
 
@@ -1964,8 +1969,8 @@ static void show_bin_error_dialog(AppState *app, const char *title, const char *
         "%s", title);
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dlg), "%s", detail);
     gtk_dialog_add_buttons(GTK_DIALOG(dlg),
-                           "_닫기", GTK_RESPONSE_CLOSE,
-                           "경로 설정 열기...", 100,
+                           TR(app, "_닫기", "_Close"), GTK_RESPONSE_CLOSE,
+                           TR(app, "경로 설정 열기...", "Open Paths..."), 100,
                            NULL);
     int resp = gtk_dialog_run(GTK_DIALOG(dlg));
     gtk_widget_destroy(dlg);
@@ -3493,12 +3498,12 @@ static gboolean confirm_close_tab(TabSession *tab)
     const char *msg = NULL;
     const char *sub = NULL;
     if (tab->kind == TAB_PSCP && tab->pscp_running) {
-        msg = "진행 중인 PSCP 전송을 중단하고 탭을 닫을까요?";
-        sub = "실행 중인 파일 전송 프로세스가 종료됩니다.";
+        msg = TR(tab->app, "진행 중인 PSCP 전송을 중단하고 탭을 닫을까요?", "Stop the running PSCP transfer and close the tab?");
+        sub = TR(tab->app, "실행 중인 파일 전송 프로세스가 종료됩니다.", "The running file transfer process will be terminated.");
     } else if (tab->kind == TAB_TERMINAL && tab->connected &&
                g_strcmp0(tab->resolved_env, "prod") == 0) {
-        msg = "운영(prod) 탭을 닫을까요?";
-        sub = "진행 중인 원격 세션이 종료됩니다.";
+        msg = TR(tab->app, "운영(prod) 탭을 닫을까요?", "Close the production (prod) tab?");
+        sub = TR(tab->app, "진행 중인 원격 세션이 종료됩니다.", "The active remote session will be terminated.");
     }
     if (!msg) return TRUE;
 
@@ -3604,10 +3609,10 @@ static void open_pscp_for_tab(TabSession *src)
 static void prompt_rename_tab(TabSession *tab)
 {
     GtkWidget *dlg = gtk_dialog_new_with_buttons(
-        "탭 이름 변경", GTK_WINDOW(tab->app->window),
+        TR(tab->app, "탭 이름 변경", "Rename Tab"), GTK_WINDOW(tab->app->window),
         GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-        "_취소", GTK_RESPONSE_CANCEL,
-        "_확인", GTK_RESPONSE_OK,
+        TR(tab->app, "_취소", "_Cancel"), GTK_RESPONSE_CANCEL,
+        TR(tab->app, "_확인", "_OK"), GTK_RESPONSE_OK,
         NULL);
     GtkWidget *entry = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(entry), tab->title ? tab->title : "");
@@ -3691,11 +3696,11 @@ static gboolean on_tab_header_press(GtkWidget *w, GdkEventButton *ev, gpointer u
         GtkWidget *env_mi = gtk_menu_item_new_with_label(TR(tab->app, "환경 색상 지정", "Tab Environment Color"));
         GtkWidget *env_sub = gtk_menu_new();
         const struct { const char *m; const char *lbl; } modes[] = {
-            {"auto", "자동 (호스트명 8번째 문자)"},
-            {"dev", "개발 (하늘색)"},
-            {"staging", "검증 (보라색)"},
-            {"prod", "운영 (빨간색)"},
-            {"default", "기본 (슬레이트)"},
+            {"auto", TR(tab->app, "자동 (호스트명 8번째 문자)", "Auto (8th char of hostname)")},
+            {"dev", TR(tab->app, "개발 (하늘색)", "Dev (sky blue)")},
+            {"staging", TR(tab->app, "검증 (보라색)", "Staging (purple)")},
+            {"prod", TR(tab->app, "운영 (빨간색)", "Prod (red)")},
+            {"default", TR(tab->app, "기본 (슬레이트)", "Default (slate)")},
         };
         for (size_t i = 0; i < G_N_ELEMENTS(modes); i++) {
             GtkWidget *sm = gtk_menu_item_new_with_label(modes[i].lbl);
@@ -4439,7 +4444,7 @@ static void open_quick_connect(AppState *app)
     if (g_strcmp0(proto, "serial") != 0) {
         port = atoi(gtk_entry_get_text(GTK_ENTRY(app->qc_port)));
         if (port <= 0 || port > 65535) {
-            set_status(app, "포트 번호가 올바르지 않습니다 (1~65535).");
+            set_status(app, TR(app, "포트 번호가 올바르지 않습니다 (1~65535).", "Invalid port number (1-65535)."));
             g_free(proto); g_free(target);
             return;
         }
@@ -4784,8 +4789,10 @@ static void on_open_standalone_putty(GtkButton *b, gpointer user_data)
     (void)b;
     AppState *app = (AppState *)user_data;
     if (!is_exec_file(app->putty_bin)) {
-        show_bin_error_dialog(app, "putty 실행 파일을 찾을 수 없습니다",
-                              "경로 설정 창에서 putty 실행 파일 위치를 지정해 주세요.");
+        show_bin_error_dialog(app,
+            TR(app, "putty 실행 파일을 찾을 수 없습니다", "putty executable not found"),
+            TR(app, "경로 설정 창에서 putty 실행 파일 위치를 지정해 주세요.",
+                    "Set the putty executable location in the Paths dialog."));
         return;
     }
     char *argv[] = { app->putty_bin, NULL };
@@ -4800,7 +4807,7 @@ static void on_open_standalone_putty(GtkButton *b, gpointer user_data)
     if (g_spawn_async(NULL, argv, envp, flags, NULL, NULL, &pid, &err)) {
         g_array_append_val(app->reap_pids, pid);
     } else {
-        show_bin_error_dialog(app, "putty 실행 실패", err ? err->message : "");
+        show_bin_error_dialog(app, TR(app, "putty 실행 실패", "Failed to start putty"), err ? err->message : "");
         g_clear_error(&err);
     }
     g_strfreev(envp);
@@ -5053,7 +5060,8 @@ static gboolean on_window_delete(GtkWidget *w, GdkEvent *ev, gpointer user_data)
             GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
             GTK_MESSAGE_QUESTION,
             GTK_BUTTONS_YES_NO,
-            "활성 세션/전송 %d개가 열려 있습니다. 종료할까요?", active);
+            TR(app, "활성 세션/전송 %d개가 열려 있습니다. 종료할까요?",
+                    "%d active session(s)/transfer(s) are open. Quit?"), active);
         int resp = gtk_dialog_run(GTK_DIALOG(dlg));
         gtk_widget_destroy(dlg);
         if (resp != GTK_RESPONSE_YES) return TRUE;
@@ -5360,8 +5368,9 @@ int main(int argc, char **argv)
     if (!is_exec_file(app.putty_bin)) {
         show_bin_error_dialog(
             &app,
-            "putty 실행 파일을 자동으로 찾지 못했습니다",
-            "경로 설정 창에서 putty(및 pscp) 바이너리 위치를 직접 지정해 주세요.");
+            TR(&app, "putty 실행 파일을 자동으로 찾지 못했습니다", "Could not find the putty executable automatically"),
+            TR(&app, "경로 설정 창에서 putty(및 pscp) 바이너리 위치를 직접 지정해 주세요.",
+                     "Set the putty (and pscp) binary locations in the Paths dialog."));
     }
 
     gtk_main();
