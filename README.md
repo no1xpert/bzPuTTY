@@ -1,4 +1,4 @@
-# bzPuTTY Tabs
+# bzPuTTY
 
 GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP** 파일 전송 GUI 프런트엔드입니다.
 
