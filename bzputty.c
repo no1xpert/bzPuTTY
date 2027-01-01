@@ -4950,7 +4950,9 @@ static void sync_help_geom(AppState *app)
                                   GDK_HINT_MIN_SIZE | GDK_HINT_MAX_SIZE);
     gtk_window_set_default_size(GTK_WINDOW(app->help_win), w, h);
     gtk_window_resize(GTK_WINDOW(app->help_win), w, h);
-    gtk_window_move(GTK_WINDOW(app->help_win), wx + tx, wy + ty);
+    /* Right-aligned: the "?" button sits at the right end of the toolbar */
+    int aw = (aa.width > 0) ? aa.width : win_w;
+    gtk_window_move(GTK_WINDOW(app->help_win), wx + tx + MAX(0, aw - w), wy + ty);
 }
 
 static gboolean sync_help_idle(gpointer user_data)
