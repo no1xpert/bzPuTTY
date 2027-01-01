@@ -116,10 +116,6 @@ Run it from a terminal or a launcher (do not double-click the binary in a file m
 
 - Connection-fatal popups (for example "Connection refused") are suppressed only for terminals started by bzPuTTY (`PUTTY_NO_FATAL_POPUP=1`). The tab shows a `Session closed: <reason>` banner with Reconnect / Close Tab buttons instead. A standalone `putty` still shows the popup, like the original.
 
-## Homepage
-
-[bzlab.dev](https://bzlab.dev)
-
 ## Verifying a release download
 
 Each release carries `bzputty-<version>.tar.gz` and its hash file `bzputty-<version>.tar.gz.sha256`.
@@ -136,3 +132,7 @@ cat COMMIT                                       # the commit it was built from
 ## License
 
 [MIT License](LICENSE)
+
+## Homepage
+
+[bzlab.dev](https://bzlab.dev)

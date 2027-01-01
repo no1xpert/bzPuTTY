@@ -114,10 +114,6 @@ make clean && make && make install
 
 - 접속 실패 등 PuTTY의 치명 오류 팝업은 bzPuTTY가 띄운 터미널에서만 억제됩니다(`PUTTY_NO_FATAL_POPUP=1`). 팝업 대신 해당 탭에 `세션이 종료되었습니다: <사유>` 배너와 재접속/탭 닫기 버튼이 표시됩니다. 독립 실행한 `putty`는 원본과 동일하게 팝업을 띄웁니다.
 
-## 홈페이지
-
-[bzlab.dev](https://bzlab.dev)
-
 ## 배포 파일 무결성 확인
 
 릴리스에는 `bzputty-<버전>.tar.gz`와 그 해시 파일 `bzputty-<버전>.tar.gz.sha256`이 함께 올라갑니다.
@@ -134,3 +130,7 @@ cat COMMIT                                       # 어느 커밋에서 만들었
 ## 라이선스
 
 [MIT License](LICENSE)
+
+## 홈페이지
+
+[bzlab.dev](https://bzlab.dev)
