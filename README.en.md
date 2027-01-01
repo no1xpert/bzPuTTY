@@ -6,6 +6,12 @@
 
 A multi-tab GUI front end for **PuTTY** with a built-in **PSCP** file-transfer tab, built on GTK3 and X11 (`GtkSocket` / `GtkPlug`).
 
+## Purpose and scope
+
+- **What it does:** it gathers several PuTTY windows into the tabs of a single window and adds only the conveniences that matter: a session list and bookmarks, file transfer (PSCP), and sending a command to several tabs.
+- **What it does not do:** terminal emulation, implementing SSH/Telnet/Serial, editing session settings, or storing passwords. PuTTY handles all of that.
+- **Goal:** stay light and simple. Clarity and consistency come before adding features.
+
 ## Features
 
 - **Multi-tab terminals**: `ssh`, `telnet` and `serial`, with per-environment tab colors (`dev`, `staging`, `prod`, `default`)
