@@ -11,7 +11,9 @@ GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP
 - **멀티탭 터미널**: `ssh`, `telnet`, `serial` 접속, 환경별 탭 색상 구분 (`dev`, `staging`, `prod`, `default`)
 - **내장 PSCP 전송 탭**: 프로토콜에서 `pscp` 선택 시 즉시 전송 탭 열림. 업로드/다운로드, `Host / Target`·`User(-l)`·`Port(-P)` 분리 입력(`user@host` 자동 분리), Auto/SFTP/SCP, `.ppk` 키, `-r`/`-p`/`-C`/`-batch`, 대화형 비밀번호·호스트키 응답 바
 - **세션 뷰 오버레이 (`F9`)**: 좌측 플로팅 세션 목록, 검색·북마크 관리, `Esc` 닫기
-- **운영 편의**: `Paths`, `PuTTY Cfg`, `Broadcast`(연결된 탭 일괄 전송, `xdotool` 필요), `한` / `EN` 실시간 언어 전환
+- **설정 메뉴**: 툴바의 `설정 ▾`에 `경로 설정`(putty/pscp 위치)과 `PuTTY 설정`(세션 추가·수정)을 묶음
+- **도움말 (`F1` 또는 `?` 버튼)**: F9 세션 목록과 같은 방식의 오버레이로 사용법과 전체 단축키 표시, `Esc` 닫기
+- **운영 편의**: `Broadcast`(연결된 탭 일괄 전송, `xdotool` 필요), `한` / `EN` 실시간 언어 전환
 - **시작 안내**: 열린 탭이 없을 때 사용법·단축키 표시
 - **탭 관리**: 탭마다 번호(1, 2, …) 표시, 현재 탭만 강조색. 최대 30개까지 열 수 있고(`BZPUTTY_MAX_TABS`로 1~99 조정) 많을 때는 `Alt+숫자` / `Ctrl+Shift+G`로 이동
 - **메뉴바 숨김**: `Ctrl+Shift+H`으로 상단 메뉴바를 접고 탭 줄만 남겨 터미널 영역을 넓힘. 숨긴 상태에서 `Ctrl+Shift+T`를 누르면 주소 입력줄이 임시로 나타나고 접속하거나 `Esc`를 누르면 다시 숨겨짐. 열린 탭이 없으면 항상 표시
@@ -24,6 +26,7 @@ GTK3 + X11(`GtkSocket` / `GtkPlug`) 기반 멀티탭 **PuTTY** 및 내장 **PSCP
 | 키 | 동작 |
 | :--- | :--- |
 | `F9` | 세션 목록 열기/닫기 |
+| `F1` | 도움말 열기/닫기 |
 | `Ctrl+Shift+T` | 주소 입력창으로 이동 |
 | `Ctrl+Shift+W` | 현재 탭 닫기 |
 | `Ctrl+Shift+D` | 현재 탭 복제 |
@@ -79,7 +82,7 @@ python3 scripts/patch_putty_gtkplug.py <putty-0.85 소스 경로>
 python3 scripts/patch_putty_gtkplug.py <putty-0.85 소스 경로> --revert   # 원복
 ```
 
-빌드 후 bzPuTTY 상단 **Paths** 창에서 `build/putty`, `build/pscp` 경로를 지정합니다.
+빌드 후 bzPuTTY 상단 **설정 ▾ → 경로 설정** 창에서 `build/putty`, `build/pscp` 경로를 지정합니다.
 
 ## bzPuTTY 빌드 및 설치
 
@@ -97,7 +100,7 @@ make clean && make && make install
 
 | 변수 | 용도 |
 | :--- | :--- |
-| `PUTTY_BIN` / `PSCP_BIN` | `putty` / `pscp` 경로 (`--putty`/`--pscp` 다음, Paths 설정보다 우선) |
+| `PUTTY_BIN` / `PSCP_BIN` | `putty` / `pscp` 경로 (`--putty`/`--pscp` 다음, 경로 설정보다 우선) |
 | `BZPUTTY_LANG` | UI 언어 (`ko` \| `en`) |
 | `BZPUTTY_MAX_TABS` | 최대 탭 수 (1~99, 기본 `30`) |
 | `BZPUTTY_OVERLAY_W` | 좌측 세션 오버레이 폭 (px, 기본 `277`) |

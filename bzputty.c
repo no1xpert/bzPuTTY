@@ -382,6 +382,11 @@ static const char *APP_CSS =
     "notebook > header.top > tabs > tab:checked .bz-tab-title.bz-tab-title-error {\n"
     "    color: #fca5a5;\n"
     "}\n"
+    ".bz-help, .bz-help viewport { background-color: #0d1720; color: #cbd5e1; }\n"
+    ".bz-help-title { font-size: 14pt; font-weight: bold; color: #f8fafc; }\n"
+    ".bz-help-h { font-weight: bold; color: #38bdf8; margin-top: 10px; }\n"
+    ".bz-help-key { font-family: monospace; color: #f8fafc; background-color: #1f3649;\n"
+    "    border-radius: 3px; padding: 1px 7px; }\n"
     ".bz-sb-overlay {\n"
     "    background-color: #0f172a;\n"
     "    border-top: 1px solid #1e293b;\n"
@@ -537,8 +542,14 @@ struct AppState {
     GtkWidget *qc_port;
     GtkWidget *qc_btn_connect;
     GtkWidget *btn_sidebar;
-    GtkWidget *btn_paths;
-    GtkWidget *btn_cfg;
+    GtkWidget *btn_settings;   /* "Settings" menu button: Paths... / PuTTY Settings... */
+    GtkWidget *lbl_settings;
+    GtkWidget *mi_paths;
+    GtkWidget *mi_cfg;
+    GtkWidget *btn_help;
+    GtkWidget *help_win;       /* help overlay (same style as the F9 session panel) */
+    GtkWidget *help_box;
+    guint help_sync_id;
     GtkWidget *btn_lang;
     GtkWidget *btn_b_add;
     GtkWidget *btn_b_ref;
@@ -737,6 +748,10 @@ static gboolean on_term_bg_draw(GtkWidget *widget, cairo_t *cr, gpointer user_da
 static void update_pscp_language(TabSession *tab);
 
 static void lock_sidebar_add_btn_width(AppState *app);
+static void rebuild_help_content(AppState *app);
+static void hide_help_overlay(AppState *app, gboolean restore_focus);
+static void on_toggle_help(GtkWidget *w, gpointer user_data);
+static void on_toggle_sidebar(GtkWidget *w, gpointer user_data);
 
 static void update_empty_hint(AppState *app)
 {
@@ -744,14 +759,14 @@ static void update_empty_hint(AppState *app)
     gtk_label_set_markup(GTK_LABEL(app->empty_hint), is_en(app)
         ? "<span size='x-large' foreground='#8ea3b8'>No open sessions</span>\n\n"
           "<span foreground='#5f7388'>Type an address above and press Enter\n"
-          "or press <b>F9</b> to pick a saved session\n\n"
+          "or press <b>F9</b> to pick a saved session  ·  <b>F1</b> for help\n\n"
           "Ctrl+Shift+T  Address bar   ·   Ctrl+Shift+W  Close tab\n"
           "Ctrl+Shift+D  Duplicate     ·   Ctrl+PgUp/PgDn  Switch tab\n"
           "Ctrl+Shift+H  Hide toolbar   ·   Ctrl+Shift+G  Go to tab\n"
           "Alt+1 … Alt+9, Alt+0  Jump to tab 1–10</span>"
         : "<span size='x-large' foreground='#8ea3b8'>열린 세션이 없습니다</span>\n\n"
           "<span foreground='#5f7388'>위 입력창에 주소를 입력하고 Enter 를 누르거나\n"
-          "<b>F9</b> 로 저장된 세션을 선택하세요\n\n"
+          "<b>F9</b> 로 저장된 세션을 선택하세요  ·  <b>F1</b> 도움말\n\n"
           "Ctrl+Shift+T  주소 입력   ·   Ctrl+Shift+W  탭 닫기\n"
           "Ctrl+Shift+D  탭 복제     ·   Ctrl+PgUp/PgDn  탭 전환\n"
           "Ctrl+Shift+H  메뉴바 숨김  ·   Ctrl+Shift+G  탭 찾기\n"
@@ -785,10 +800,21 @@ static void apply_ui_language(AppState *app)
             gtk_button_set_label(GTK_BUTTON(app->qc_btn_connect), TR(app, "접속", "Connect"));
         g_free(p);
     }
-    if (app->btn_paths)
-        gtk_button_set_label(GTK_BUTTON(app->btn_paths), TR(app, "경로 설정", "Paths"));
-    if (app->btn_cfg)
-        gtk_button_set_label(GTK_BUTTON(app->btn_cfg), TR(app, "PuTTY 설정", "PuTTY Cfg"));
+    if (app->lbl_settings)
+        gtk_label_set_text(GTK_LABEL(app->lbl_settings), TR(app, "설정 ▾", "Settings ▾"));
+    if (app->mi_paths) {
+        gtk_menu_item_set_label(GTK_MENU_ITEM(app->mi_paths), TR(app, "경로 설정...", "Paths..."));
+        gtk_widget_set_tooltip_text(app->mi_paths,
+            TR(app, "putty / pscp 실행 파일 경로 지정", "Set the putty / pscp executable paths"));
+    }
+    if (app->mi_cfg) {
+        gtk_menu_item_set_label(GTK_MENU_ITEM(app->mi_cfg), TR(app, "PuTTY 설정...", "PuTTY Settings..."));
+        gtk_widget_set_tooltip_text(app->mi_cfg,
+            TR(app, "단독 PuTTY 설정 창 열기 (세션 추가/수정용)", "Open the standalone PuTTY settings window (add/edit sessions)"));
+    }
+    if (app->btn_help)
+        gtk_widget_set_tooltip_text(app->btn_help, TR(app, "도움말 (F1)", "Help (F1)"));
+    rebuild_help_content(app);
     if (app->btn_broadcast)
         gtk_button_set_label(GTK_BUTTON(app->btn_broadcast), TR(app, "다중 전송", "Broadcast"));
     if (app->btn_lang) {
@@ -4640,6 +4666,7 @@ static void hide_sidebar_overlay(AppState *app, gboolean restore_focus)
 static void show_sidebar_overlay(AppState *app)
 {
     if (!app || !app->sb_overlay_win || !app->window) return;
+    hide_help_overlay(app, FALSE);
     gtk_widget_show(app->sidebar);
     app->sb_last_x = -999999;
     sync_sidebar_overlay_geom(app, TRUE);
@@ -4668,6 +4695,11 @@ static gboolean on_sb_overlay_key_press(GtkWidget *w, GdkEventKey *ev, gpointer 
     if (!app || !ev) return FALSE;
     if (ev->keyval == GDK_KEY_Escape || ev->keyval == GDK_KEY_F9) {
         hide_sidebar_overlay(app, TRUE);
+        return TRUE;
+    }
+    if (ev->keyval == GDK_KEY_F1) {      /* switch straight to the help panel */
+        hide_sidebar_overlay(app, FALSE);
+        on_toggle_help(NULL, app);
         return TRUE;
     }
     return FALSE;
@@ -4791,6 +4823,257 @@ static void on_toggle_sidebar(GtkWidget *w, gpointer user_data)
         hide_sidebar_overlay(app, TRUE);
     else
         show_sidebar_overlay(app);
+}
+
+
+/* ---------- Help overlay (same panel style as the F9 session list) ---------- */
+static const struct { const char *keys, *ko, *en; } HELP_KEYS[] = {
+    { "F9",               "세션 목록 열기/닫기",                    "Open/close the session list" },
+    { "F1",               "이 도움말 열기/닫기",                    "Open/close this help" },
+    { "Ctrl+Shift+T",     "주소 입력줄로 이동 (숨겨져 있으면 임시 표시)", "Focus the address bar (shown temporarily if hidden)" },
+    { "Ctrl+Shift+W",     "현재 탭 닫기",                          "Close the current tab" },
+    { "Ctrl+Shift+D",     "현재 탭 복제",                          "Duplicate the current tab" },
+    { "Ctrl+Shift+R",     "끊긴 세션 재접속",                       "Reconnect a closed session" },
+    { "Ctrl+Shift+P",     "현재 서버로 PSCP 전송 탭 열기",           "Open a PSCP transfer tab for this host" },
+    { "Ctrl+Shift+B",     "다중 전송 입력줄 켜기/끄기",              "Toggle the broadcast bar" },
+    { "Ctrl+Shift+H",     "메뉴바 숨기기/보이기",                    "Hide/show the toolbar" },
+    { "Ctrl+PgUp / PgDn", "이전 / 다음 탭",                         "Previous / next tab" },
+    { "Alt+1 … Alt+0",    "1~10번 탭으로 이동",                      "Jump to tab 1–10" },
+    { "Ctrl+Shift+G",     "번호나 이름으로 탭 찾기 (11번 이후)",       "Go to a tab by number or name (11 and up)" },
+    { "Esc",              "패널 닫기 / 임시 주소줄 숨기기",           "Close a panel / hide the temporary address bar" },
+};
+
+static GtkWidget *help_text(const char *markup, const char *css_class)
+{
+    GtkWidget *l = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(l), markup);
+    gtk_label_set_xalign(GTK_LABEL(l), 0.0f);
+    gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
+    gtk_label_set_line_wrap_mode(GTK_LABEL(l), PANGO_WRAP_WORD_CHAR);
+    if (css_class)
+        gtk_style_context_add_class(gtk_widget_get_style_context(l), css_class);
+    return l;
+}
+
+static void rebuild_help_content(AppState *app)
+{
+    if (!app || !app->help_box) return;
+    GList *kids = gtk_container_get_children(GTK_CONTAINER(app->help_box));
+    for (GList *l = kids; l; l = l->next)
+        gtk_widget_destroy(GTK_WIDGET(l->data));
+    g_list_free(kids);
+
+    GtkWidget *box = app->help_box;
+    gtk_box_pack_start(GTK_BOX(box), help_text(
+        TR(app, "bzPuTTY 사용 안내", "bzPuTTY Help"), "bz-help-title"), FALSE, FALSE, 0);
+
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "시작하기", "Getting started"), "bz-help-h"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app,
+        "•  위쪽 입력줄에 user@host 를 입력하고 Enter 를 누르면 접속합니다.\n"
+        "•  F9 로 저장된 세션과 북마크를 고를 수 있습니다.\n"
+        "•  프로토콜 목록에서 pscp 를 고르면 파일 전송 탭이 열립니다.",
+        "•  Type user@host in the top field and press Enter to connect.\n"
+        "•  Press F9 to pick a saved session or bookmark.\n"
+        "•  Choose pscp in the protocol list to open a file transfer tab."), NULL), FALSE, FALSE, 0);
+
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "단축키", "Shortcuts"), "bz-help-h"), FALSE, FALSE, 0);
+    GtkWidget *grid = gtk_grid_new();
+    gtk_grid_set_column_spacing(GTK_GRID(grid), 12);
+    gtk_grid_set_row_spacing(GTK_GRID(grid), 5);
+    for (guint i = 0; i < G_N_ELEMENTS(HELP_KEYS); i++) {
+        GtkWidget *k = gtk_label_new(HELP_KEYS[i].keys);
+        gtk_label_set_xalign(GTK_LABEL(k), 0.0f);
+        gtk_widget_set_halign(k, GTK_ALIGN_START);
+        gtk_style_context_add_class(gtk_widget_get_style_context(k), "bz-help-key");
+        GtkWidget *d = help_text(TR(app, HELP_KEYS[i].ko, HELP_KEYS[i].en), NULL);
+        gtk_widget_set_hexpand(d, TRUE);
+        gtk_grid_attach(GTK_GRID(grid), k, 0, (int)i, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), d, 1, (int)i, 1, 1);
+    }
+    gtk_box_pack_start(GTK_BOX(box), grid, FALSE, FALSE, 0);
+
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "탭", "Tabs"), "bz-help-h"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app,
+        "•  탭 앞의 숫자가 번호입니다. 현재 탭만 밝게 강조됩니다. 최대 30개까지 열 수 있습니다.\n"
+        "•  작은 색 점은 환경 표시입니다: 하늘색 dev, 보라색 staging, 빨간색 prod. 연결이 끊기면 빨강/주황으로 바뀝니다. 기본 환경은 점이 없습니다.\n"
+        "•  탭을 우클릭하면 복제, 재접속, PSCP 전송, 이름 변경, 환경 색상 지정, 닫기 메뉴가 나옵니다.\n"
+        "•  호스트명의 8번째 글자로 환경을 자동 판별하며, 우클릭 메뉴에서 직접 지정할 수도 있습니다.",
+        "•  The number in front of each tab is its index. Only the current tab is highlighted. Up to 30 tabs can be open.\n"
+        "•  The small colored dot shows the environment: sky blue dev, purple staging, red prod. It turns red/orange when the session ends. The default environment shows no dot.\n"
+        "•  Right-click a tab for Duplicate, Reconnect, PSCP Transfer, Rename, Environment Color and Close.\n"
+        "•  The environment is detected from the 8th character of the hostname; you can also set it from the right-click menu."), NULL), FALSE, FALSE, 0);
+
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "다중 전송", "Broadcast"), "bz-help-h"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app,
+        "•  입력한 명령을 연결된 모든 터미널 탭에 한 번에 보냅니다 (xdotool 필요).\n"
+        "•  운영(prod) 탭이 포함되면 보내기 전에 내용을 보여 주고 한 번 더 확인합니다.",
+        "•  Sends a command to every connected terminal tab at once (requires xdotool).\n"
+        "•  If a production (prod) tab is included, the command is shown and confirmed before sending."), NULL), FALSE, FALSE, 0);
+
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "설정과 보안", "Settings and security"), "bz-help-h"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app,
+        "•  [설정] 메뉴: 경로 설정은 putty / pscp 실행 파일 위치, PuTTY 설정은 세션 추가·수정용 PuTTY 창을 엽니다.\n"
+        "•  비밀번호는 저장하지 않습니다. 설정 파일은 본인만 읽을 수 있는 권한(0600)으로 저장됩니다.\n"
+        "•  파일 전송에서 -pw 옵션은 막혀 있습니다. 전송 중 하단 입력창이나 .ppk 키를 사용하세요.",
+        "•  Settings menu: Paths sets the putty / pscp executables; PuTTY Settings opens PuTTY to add or edit sessions.\n"
+        "•  Passwords are never stored. Settings files are saved readable by you only (mode 0600).\n"
+        "•  The -pw option is blocked for file transfers. Use the reply bar during a transfer or a .ppk key."), NULL), FALSE, FALSE, 0);
+
+    gtk_widget_show_all(box);
+}
+
+static void sync_help_geom(AppState *app)
+{
+    if (!app || !app->help_win || !app->window) return;
+    GdkWindow *mw = gtk_widget_get_window(app->window);
+    if (!mw) return;
+    GtkWidget *anchor = (app->paned && gtk_widget_get_mapped(app->paned)) ? app->paned : app->notebook;
+    if (!anchor || !gtk_widget_get_mapped(anchor)) return;
+
+    GtkAllocation aa = {0};
+    gtk_widget_get_allocation(anchor, &aa);
+    int wx = 0, wy = 0, tx = 0, ty = 0, win_w = 0;
+    (void)gdk_window_get_origin(mw, &wx, &wy);
+    if (!gtk_widget_translate_coordinates(anchor, app->window, 0, 0, &tx, &ty)) {
+        tx = aa.x; ty = aa.y;
+    }
+    gtk_window_get_size(GTK_WINDOW(app->window), &win_w, NULL);
+    int w = (win_w > 0) ? MIN(580, win_w - 40) : 580;
+    if (w < 320) w = 320;
+    int h = (aa.height > 120) ? aa.height : 420;
+
+    GdkGeometry geom;
+    memset(&geom, 0, sizeof(geom));
+    geom.min_width = geom.max_width = w;
+    geom.min_height = geom.max_height = h;
+    gtk_window_set_geometry_hints(GTK_WINDOW(app->help_win), NULL, &geom,
+                                  GDK_HINT_MIN_SIZE | GDK_HINT_MAX_SIZE);
+    gtk_window_set_default_size(GTK_WINDOW(app->help_win), w, h);
+    gtk_window_resize(GTK_WINDOW(app->help_win), w, h);
+    gtk_window_move(GTK_WINDOW(app->help_win), wx + tx, wy + ty);
+}
+
+static gboolean sync_help_idle(gpointer user_data)
+{
+    AppState *app = (AppState *)user_data;
+    app->help_sync_id = 0;
+    if (app->help_win && gtk_widget_get_visible(app->help_win))
+        sync_help_geom(app);
+    return G_SOURCE_REMOVE;
+}
+
+static void queue_help_sync(AppState *app)
+{
+    if (app && app->help_win && gtk_widget_get_visible(app->help_win) && app->help_sync_id == 0)
+        app->help_sync_id = g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, sync_help_idle, app, NULL);
+}
+
+static void hide_help_overlay(AppState *app, gboolean restore_focus)
+{
+    if (!app || !app->help_win) return;
+    if (app->help_sync_id) {
+        g_source_remove(app->help_sync_id);
+        app->help_sync_id = 0;
+    }
+    if (!gtk_widget_get_visible(app->help_win)) return;
+    gtk_widget_hide(app->help_win);
+    if (restore_focus && app->window && gtk_widget_get_visible(app->window)) {
+        gtk_window_present(GTK_WINDOW(app->window));
+        if (app->sb_overlay_focus_id == 0)
+            app->sb_overlay_focus_id = g_idle_add_full(
+                G_PRIORITY_DEFAULT_IDLE, overlay_focus_term_idle, app, NULL);
+    }
+}
+
+static gboolean on_help_key_press(GtkWidget *w, GdkEventKey *ev, gpointer user_data)
+{
+    (void)w;
+    AppState *app = (AppState *)user_data;
+    if (ev->keyval == GDK_KEY_Escape || ev->keyval == GDK_KEY_F1) {
+        hide_help_overlay(app, TRUE);
+        return TRUE;
+    }
+    if (ev->keyval == GDK_KEY_F9) {      /* switch straight to the session list */
+        hide_help_overlay(app, FALSE);
+        on_toggle_sidebar(NULL, app);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static gboolean on_help_delete(GtkWidget *w, GdkEvent *ev, gpointer user_data)
+{
+    (void)w; (void)ev;
+    hide_help_overlay((AppState *)user_data, TRUE);
+    return TRUE;
+}
+
+static gboolean on_help_main_configure(GtkWidget *w, GdkEventConfigure *ev, gpointer user_data)
+{
+    (void)w; (void)ev;
+    queue_help_sync((AppState *)user_data);
+    return FALSE;
+}
+
+static void on_help_anchor_alloc(GtkWidget *w, GdkRectangle *a, gpointer user_data)
+{
+    (void)w; (void)a;
+    queue_help_sync((AppState *)user_data);
+}
+
+static void ensure_help_overlay(AppState *app)
+{
+    if (app->help_win) return;
+    GtkWidget *ov = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_decorated(GTK_WINDOW(ov), FALSE);
+    gtk_window_set_resizable(GTK_WINDOW(ov), TRUE);
+    gtk_window_set_position(GTK_WINDOW(ov), GTK_WIN_POS_NONE);
+    gtk_window_set_gravity(GTK_WINDOW(ov), GDK_GRAVITY_NORTH_WEST);
+    gtk_window_set_skip_taskbar_hint(GTK_WINDOW(ov), TRUE);
+    gtk_window_set_skip_pager_hint(GTK_WINDOW(ov), TRUE);
+    gtk_window_set_type_hint(GTK_WINDOW(ov), GDK_WINDOW_TYPE_HINT_UTILITY);
+    gtk_window_set_transient_for(GTK_WINDOW(ov), GTK_WINDOW(app->window));
+    gtk_window_set_accept_focus(GTK_WINDOW(ov), TRUE);
+    gtk_window_set_focus_on_map(GTK_WINDOW(ov), TRUE);
+    gtk_style_context_add_class(gtk_widget_get_style_context(ov), "bz-sb-overlay");
+
+    GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_style_context_add_class(gtk_widget_get_style_context(sw), "bz-help");
+    app->help_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_style_context_add_class(gtk_widget_get_style_context(app->help_box), "bz-help");
+    gtk_widget_set_margin_start(app->help_box, 16);
+    gtk_widget_set_margin_end(app->help_box, 16);
+    gtk_widget_set_margin_top(app->help_box, 12);
+    gtk_widget_set_margin_bottom(app->help_box, 14);
+    gtk_container_add(GTK_CONTAINER(sw), app->help_box);
+    gtk_container_add(GTK_CONTAINER(ov), sw);
+
+    g_signal_connect(ov, "key-press-event", G_CALLBACK(on_help_key_press), app);
+    g_signal_connect(ov, "delete-event", G_CALLBACK(on_help_delete), app);
+    g_signal_connect(app->window, "configure-event", G_CALLBACK(on_help_main_configure), app);
+    if (app->notebook)
+        g_signal_connect(app->notebook, "size-allocate", G_CALLBACK(on_help_anchor_alloc), app);
+    app->help_win = ov;
+    rebuild_help_content(app);
+}
+
+static void on_toggle_help(GtkWidget *w, gpointer user_data)
+{
+    (void)w;
+    AppState *app = (AppState *)user_data;
+    if (!app || !app->window) return;
+    ensure_help_overlay(app);
+    if (gtk_widget_get_visible(app->help_win)) {
+        hide_help_overlay(app, TRUE);
+        return;
+    }
+    hide_sidebar_overlay(app, FALSE);
+    sync_help_geom(app);
+    gtk_widget_show_all(app->help_win);
+    sync_help_geom(app);
+    queue_help_sync(app);
+    gtk_window_present(GTK_WINDOW(app->help_win));
 }
 
 static void on_open_standalone_putty(GtkButton *b, gpointer user_data)
@@ -4970,7 +5253,7 @@ static gboolean shortcut_forward_stub(GtkAccelGroup *g, GObject *o, guint k, Gdk
 static void register_forwarded_shortcuts(AppState *app)
 {
     static const struct { guint key; GdkModifierType mod; } keys[] = {
-        { GDK_KEY_F9, 0 },
+        { GDK_KEY_F9, 0 }, { GDK_KEY_F1, 0 },
         { GDK_KEY_1, GDK_MOD1_MASK }, { GDK_KEY_2, GDK_MOD1_MASK }, { GDK_KEY_3, GDK_MOD1_MASK },
         { GDK_KEY_4, GDK_MOD1_MASK }, { GDK_KEY_5, GDK_MOD1_MASK }, { GDK_KEY_6, GDK_MOD1_MASK },
         { GDK_KEY_7, GDK_MOD1_MASK }, { GDK_KEY_8, GDK_MOD1_MASK }, { GDK_KEY_9, GDK_MOD1_MASK },
@@ -5008,6 +5291,10 @@ static gboolean on_window_key_press(GtkWidget *w, GdkEventKey *ev, gpointer user
 
     if (key == GDK_KEY_F9) {
         on_toggle_sidebar(NULL, app);
+        return TRUE;
+    }
+    if (key == GDK_KEY_F1) {
+        on_toggle_help(NULL, app);
         return TRUE;
     }
     if (key == GDK_KEY_Escape && app->toolbar_peek) {   /* end temporary toolbar peek */
@@ -5156,17 +5443,20 @@ static void build_ui(AppState *app)
 
     gtk_box_pack_start(GTK_BOX(toolbar), gtk_separator_new(GTK_ORIENTATION_VERTICAL), FALSE, FALSE, 2);
 
-    GtkWidget *btn_paths = gtk_button_new_with_label("경로 설정");
-    app->btn_paths = btn_paths;
-    gtk_widget_set_tooltip_text(btn_paths, "putty / pscp 실행 파일 경로 지정");
-    g_signal_connect(btn_paths, "clicked", G_CALLBACK(on_paths_clicked), app);
-    gtk_box_pack_start(GTK_BOX(toolbar), btn_paths, FALSE, FALSE, 0);
-
-    GtkWidget *btn_cfg = gtk_button_new_with_label("PuTTY 설정");
-    app->btn_cfg = btn_cfg;
-    gtk_widget_set_tooltip_text(btn_cfg, "단독 PuTTY 설정 창 열기 (세션 추가/수정용)");
-    g_signal_connect(btn_cfg, "clicked", G_CALLBACK(on_open_standalone_putty), app);
-    gtk_box_pack_start(GTK_BOX(toolbar), btn_cfg, FALSE, FALSE, 0);
+    /* One "Settings" menu instead of two loose buttons */
+    app->btn_settings = gtk_menu_button_new();
+    app->lbl_settings = gtk_label_new("설정 ▾");
+    gtk_container_add(GTK_CONTAINER(app->btn_settings), app->lbl_settings);
+    GtkWidget *set_menu = gtk_menu_new();
+    app->mi_paths = gtk_menu_item_new_with_label("경로 설정...");
+    g_signal_connect(app->mi_paths, "activate", G_CALLBACK(on_paths_clicked), app);
+    gtk_menu_shell_append(GTK_MENU_SHELL(set_menu), app->mi_paths);
+    app->mi_cfg = gtk_menu_item_new_with_label("PuTTY 설정...");
+    g_signal_connect(app->mi_cfg, "activate", G_CALLBACK(on_open_standalone_putty), app);
+    gtk_menu_shell_append(GTK_MENU_SHELL(set_menu), app->mi_cfg);
+    gtk_widget_show_all(set_menu);
+    gtk_menu_button_set_popup(GTK_MENU_BUTTON(app->btn_settings), set_menu);
+    gtk_box_pack_start(GTK_BOX(toolbar), app->btn_settings, FALSE, FALSE, 0);
 
     app->btn_broadcast = gtk_toggle_button_new_with_label("다중 전송");
     g_signal_connect(app->btn_broadcast, "toggled", G_CALLBACK(on_toggle_broadcast), app);
@@ -5175,6 +5465,10 @@ static void build_ui(AppState *app)
     app->btn_lang = gtk_button_new_with_label("EN");
     g_signal_connect(app->btn_lang, "clicked", G_CALLBACK(on_toggle_lang), app);
     gtk_box_pack_start(GTK_BOX(toolbar), app->btn_lang, FALSE, FALSE, 0);
+
+    app->btn_help = gtk_button_new_with_label("?");
+    g_signal_connect(app->btn_help, "clicked", G_CALLBACK(on_toggle_help), app);
+    gtk_box_pack_start(GTK_BOX(toolbar), app->btn_help, FALSE, FALSE, 0);
 
     /* Center Paned */
     app->paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);

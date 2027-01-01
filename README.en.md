@@ -11,7 +11,9 @@ A multi-tab GUI front end for **PuTTY** with a built-in **PSCP** file-transfer t
 - **Multi-tab terminals**: `ssh`, `telnet` and `serial`, with per-environment tab colors (`dev`, `staging`, `prod`, `default`)
 - **Built-in PSCP transfer tab**: choosing `pscp` in the protocol selector opens it immediately. Upload/download, separate `Host / Target`, `User (-l)` and `Port (-P)` fields (`user@host` is split automatically), Auto/SFTP/SCP mode, `.ppk` key, `-r` / `-p` / `-C` / `-batch`, and a reply bar for interactive password and host-key prompts
 - **Session overlay (`F9`)**: floating session list on the left, search and bookmark management, closes with `Esc`
-- **Conveniences**: `Paths` (PuTTY/PSCP binaries), `PuTTY Cfg`, `Broadcast` (send a command to all connected tabs; needs `xdotool`), live `한` / `EN` language switch
+- **Settings menu**: `Settings ▾` in the toolbar groups `Paths...` (putty/pscp locations) and `PuTTY Settings...` (add/edit sessions)
+- **Help (`F1` or the `?` button)**: an overlay shown the same way as the F9 session list, with usage notes and every shortcut; `Esc` closes it
+- **Conveniences**: `Broadcast` (send a command to all connected tabs; needs `xdotool`), live `한` / `EN` language switch
 - **Start screen**: usage hints and shortcuts when no tab is open
 - **Tab management**: every tab is numbered (1, 2, …) and only the current tab is highlighted. Up to 30 tabs can be open (adjust with `BZPUTTY_MAX_TABS`, 1–99); with many tabs use `Alt+<digit>` or `Ctrl+Shift+G` to jump
 - **Hideable toolbar**: `Ctrl+Shift+H` collapses the top toolbar and leaves only the tab strip for more terminal space. While hidden, `Ctrl+Shift+T` shows the address bar temporarily; it hides again after you connect or press `Esc`. The toolbar is always shown when no tab is open
@@ -24,6 +26,7 @@ They work while the terminal (PuTTY) has focus and with a Korean (Hangul) input 
 | Key | Action |
 | :--- | :--- |
 | `F9` | Toggle the session list |
+| `F1` | Toggle this help |
 | `Ctrl+Shift+T` | Focus the address bar |
 | `Ctrl+Shift+W` | Close the current tab |
 | `Ctrl+Shift+D` | Duplicate the current tab |
@@ -79,7 +82,7 @@ python3 scripts/patch_putty_gtkplug.py <putty-0.85 source dir>
 python3 scripts/patch_putty_gtkplug.py <putty-0.85 source dir> --revert   # undo
 ```
 
-After building, set `build/putty` and `build/pscp` in the **Paths** dialog of bzPuTTY.
+After building, set `build/putty` and `build/pscp` in **Settings ▾ → Paths...** of bzPuTTY.
 
 ## Building and installing bzPuTTY
 
@@ -99,7 +102,7 @@ Run it from a terminal or a launcher (do not double-click the binary in a file m
 
 | Variable | Purpose |
 | :--- | :--- |
-| `PUTTY_BIN` / `PSCP_BIN` | Path to `putty` / `pscp` (after `--putty`/`--pscp`, before the Paths dialog setting) |
+| `PUTTY_BIN` / `PSCP_BIN` | Path to `putty` / `pscp` (after `--putty`/`--pscp`, before the Paths setting) |
 | `BZPUTTY_LANG` | UI language (`ko` \| `en`) |
 | `BZPUTTY_MAX_TABS` | Maximum number of tabs (1–99, default `30`) |
 | `BZPUTTY_OVERLAY_W` | Width of the left session overlay in px (default `277`) |
