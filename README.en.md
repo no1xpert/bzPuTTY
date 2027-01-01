@@ -146,7 +146,7 @@ sha256sum -c SHA256SUMS                          # verify every source file insi
 cat COMMIT                                       # the commit it was built from
 ```
 
-`SHA256SUMS` lists the hash of every file in the tarball and `COMMIT` is the commit it was built from. Release files are produced by `scripts/make-release.sh <version>`.
+`SHA256SUMS` lists the hash of every file in the tarball and `COMMIT` is the commit it was built from.
 
 ## License
 

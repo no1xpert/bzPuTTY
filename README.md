@@ -144,7 +144,7 @@ sha256sum -c SHA256SUMS                          # 압축 안의 모든 소스 �
 cat COMMIT                                       # 어느 커밋에서 만들었는지
 ```
 
-`SHA256SUMS`는 tarball 안에 들어 있는 모든 파일의 해시이고, `COMMIT`은 기준 커밋입니다. 릴리스 파일은 `scripts/make-release.sh <버전>`으로 만듭니다.
+`SHA256SUMS`는 tarball 안에 들어 있는 모든 파일의 해시이고, `COMMIT`은 기준 커밋입니다.
 
 ## 라이선스
 
