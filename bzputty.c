@@ -4855,6 +4855,33 @@ static GtkWidget *help_text(const char *markup, const char *css_class)
     return l;
 }
 
+/* Bulleted list with a hanging indent: the bullet sits in its own column, so
+ * wrapped lines align with the text instead of the bullet. */
+static GtkWidget *help_bullets(const char *text)
+{
+    GtkWidget *grid = gtk_grid_new();
+    gtk_grid_set_column_spacing(GTK_GRID(grid), 8);
+    gtk_grid_set_row_spacing(GTK_GRID(grid), 3);
+    char **lines = g_strsplit(text, "\n", -1);
+    int row = 0;
+    for (char **l = lines; *l; l++) {
+        const char *t = *l;
+        if (g_str_has_prefix(t, "•")) t += strlen("•");
+        while (*t == ' ') t++;
+        if (!*t) continue;
+        GtkWidget *b = gtk_label_new("•");
+        gtk_widget_set_valign(b, GTK_ALIGN_START);
+        gtk_widget_set_halign(b, GTK_ALIGN_END);
+        GtkWidget *d = help_text(t, NULL);
+        gtk_widget_set_hexpand(d, TRUE);
+        gtk_grid_attach(GTK_GRID(grid), b, 0, row, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), d, 1, row, 1, 1);
+        row++;
+    }
+    g_strfreev(lines);
+    return grid;
+}
+
 static void rebuild_help_content(AppState *app)
 {
     if (!app || !app->help_box) return;
@@ -4868,13 +4895,13 @@ static void rebuild_help_content(AppState *app)
         TR(app, "bzPuTTY 사용 안내", "bzPuTTY Help"), "bz-help-title"), FALSE, FALSE, 0);
 
     gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "시작하기", "Getting started"), "bz-help-h"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app,
+    gtk_box_pack_start(GTK_BOX(box), help_bullets(TR(app,
         "•  위쪽 입력줄에 user@host 를 입력하고 Enter 를 누르면 접속합니다.\n"
         "•  F9 로 저장된 세션과 북마크를 고를 수 있습니다.\n"
         "•  프로토콜 목록에서 pscp 를 고르면 파일 전송 탭이 열립니다.",
         "•  Type user@host in the top field and press Enter to connect.\n"
         "•  Press F9 to pick a saved session or bookmark.\n"
-        "•  Choose pscp in the protocol list to open a file transfer tab."), NULL), FALSE, FALSE, 0);
+        "•  Choose pscp in the protocol list to open a file transfer tab.")), FALSE, FALSE, 0);
 
     gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "단축키", "Shortcuts"), "bz-help-h"), FALSE, FALSE, 0);
     GtkWidget *grid = gtk_grid_new();
@@ -4893,7 +4920,7 @@ static void rebuild_help_content(AppState *app)
     gtk_box_pack_start(GTK_BOX(box), grid, FALSE, FALSE, 0);
 
     gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "탭", "Tabs"), "bz-help-h"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app,
+    gtk_box_pack_start(GTK_BOX(box), help_bullets(TR(app,
         "•  탭 앞의 숫자가 번호입니다. 현재 탭만 밝게 강조됩니다. 최대 30개까지 열 수 있습니다.\n"
         "•  작은 색 점은 환경 표시입니다: 하늘색 dev, 보라색 staging, 빨간색 prod. 연결이 끊기면 빨강/주황으로 바뀝니다. 기본 환경은 점이 없습니다.\n"
         "•  탭을 우클릭하면 복제, 재접속, PSCP 전송, 이름 변경, 환경 색상 지정, 닫기 메뉴가 나옵니다.\n"
@@ -4901,23 +4928,23 @@ static void rebuild_help_content(AppState *app)
         "•  The number in front of each tab is its index. Only the current tab is highlighted. Up to 30 tabs can be open.\n"
         "•  The small colored dot shows the environment: sky blue dev, purple staging, red prod. It turns red/orange when the session ends. The default environment shows no dot.\n"
         "•  Right-click a tab for Duplicate, Reconnect, PSCP Transfer, Rename, Environment Color and Close.\n"
-        "•  The environment is detected from the 8th character of the hostname; you can also set it from the right-click menu."), NULL), FALSE, FALSE, 0);
+        "•  The environment is detected from the 8th character of the hostname; you can also set it from the right-click menu.")), FALSE, FALSE, 0);
 
     gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "다중 전송", "Broadcast"), "bz-help-h"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app,
+    gtk_box_pack_start(GTK_BOX(box), help_bullets(TR(app,
         "•  입력한 명령을 연결된 모든 터미널 탭에 한 번에 보냅니다 (xdotool 필요).\n"
         "•  운영(prod) 탭이 포함되면 보내기 전에 내용을 보여 주고 한 번 더 확인합니다.",
         "•  Sends a command to every connected terminal tab at once (requires xdotool).\n"
-        "•  If a production (prod) tab is included, the command is shown and confirmed before sending."), NULL), FALSE, FALSE, 0);
+        "•  If a production (prod) tab is included, the command is shown and confirmed before sending.")), FALSE, FALSE, 0);
 
     gtk_box_pack_start(GTK_BOX(box), help_text(TR(app, "설정과 보안", "Settings and security"), "bz-help-h"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), help_text(TR(app,
+    gtk_box_pack_start(GTK_BOX(box), help_bullets(TR(app,
         "•  [설정] 메뉴: 경로 설정은 putty / pscp 실행 파일 위치, PuTTY 설정은 세션 추가·수정용 PuTTY 창을 엽니다.\n"
         "•  비밀번호는 저장하지 않습니다. 설정 파일은 본인만 읽을 수 있는 권한(0600)으로 저장됩니다.\n"
         "•  파일 전송에서 -pw 옵션은 막혀 있습니다. 전송 중 하단 입력창이나 .ppk 키를 사용하세요.",
         "•  Settings menu: Paths sets the putty / pscp executables; PuTTY Settings opens PuTTY to add or edit sessions.\n"
         "•  Passwords are never stored. Settings files are saved readable by you only (mode 0600).\n"
-        "•  The -pw option is blocked for file transfers. Use the reply bar during a transfer or a .ppk key."), NULL), FALSE, FALSE, 0);
+        "•  The -pw option is blocked for file transfers. Use the reply bar during a transfer or a .ppk key.")), FALSE, FALSE, 0);
 
     gtk_widget_show_all(box);
 }
