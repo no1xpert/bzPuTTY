@@ -48,7 +48,7 @@ They work while the terminal (PuTTY) has focus and with a Korean (Hangul) input 
 ## Requirements
 
 - A Linux X11 desktop (`GtkSocket`/`GtkPlug` work on the X11 backend only; on Wayland, XWayland is required)
-- `gcc`, `make`, `pkg-config`, `patch`, `cmake`, GTK3 development headers (`libgtk-3-dev` / `gtk3-devel`)
+- `gcc`, `make`, `pkg-config`, `patch`, `cmake`, `perl`, GTK3 development headers (`libgtk-3-dev` / `gtk3-devel`)
 - The official `putty-0.85` source (`putty-0.85.tar.gz`)
 - (Optional) `xdotool` for Broadcast
 
@@ -56,31 +56,16 @@ They work while the terminal (PuTTY) has focus and with a Korean (Hangul) input 
 
 bzPuTTY needs a patched `putty` for `PUTTY_PLUG_XID` embedding, `PUTTY_EMIT_TITLE` title sync and `PUTTY_NO_FATAL_POPUP` error reporting. The patched `putty` behaves exactly like the original when those environment variables are not set. An unpatched `putty` cannot be embedded in tabs.
 
-### Option 1: standard patch file (recommended)
+The patch is a single file, `patches/putty-0.85-bzputty.patch`, applied with the standard `patch` command.
 
 ```bash
-tar -xzf putty-0.85.tar.gz
-cd putty-0.85
-patch --dry-run -p1 < <path-to-bzputty>/patches/putty-0.85-bzputty.patch
+tar -xzf putty-0.85.tar.gz && cd putty-0.85
 patch -p1 < <path-to-bzputty>/patches/putty-0.85-bzputty.patch
 cmake -S . -B build
 cmake --build build -j"$(nproc)" --target putty pscp
 ```
 
-Files changed by the patch:
-
-- `unix/bzputty_plug.h` (new)
-- `unix/main-gtk-application.c` (modified)
-- `unix/main-gtk-simple.c` (modified)
-- `unix/window.c` (modified: title sync and connection-error popup suppression)
-
-### Option 2: patch script (alternative)
-
-```bash
-python3 scripts/patch_putty_gtkplug.py <putty-0.85 source dir> --dry-run
-python3 scripts/patch_putty_gtkplug.py <putty-0.85 source dir>
-python3 scripts/patch_putty_gtkplug.py <putty-0.85 source dir> --revert   # undo
-```
+See the **[PuTTY patch guide](docs/putty-patch.md)** for prerequisites, what changes, how to verify, troubleshooting and reverting.
 
 After building, set `build/putty` and `build/pscp` in **Settings ▾ → Paths...** of bzPuTTY.
 
@@ -118,8 +103,9 @@ Run it from a terminal or a launcher (do not double-click the binary in a file m
 ├── Makefile                        # build/install rules
 ├── patches/
 │   └── putty-0.85-bzputty.patch    # standard patch against PuTTY 0.85 (-p1)
-├── scripts/
-│   └── patch_putty_gtkplug.py      # alternative script applying the same changes
+├── docs/
+│   ├── putty-patch.md              # PuTTY patch/build guide
+│   └── release-notes/              # release notes per version
 ├── .gitignore
 ├── LICENSE
 ├── README.md                       # Korean
@@ -129,7 +115,6 @@ Run it from a terminal or a launcher (do not double-click the binary in a file m
 ## Notes
 
 - Connection-fatal popups (for example "Connection refused") are suppressed only for terminals started by bzPuTTY (`PUTTY_NO_FATAL_POPUP=1`). The tab shows a `Session closed: <reason>` banner with Reconnect / Close Tab buttons instead. A standalone `putty` still shows the popup, like the original.
-- If you patched a source tree with an earlier version of the script, run `python3 scripts/patch_putty_gtkplug.py <source dir>` again to add only the popup suppression.
 
 ## Homepage
 
