@@ -133,6 +133,19 @@ make clean && make && make install
 
 [bzlab.dev](https://bzlab.dev)
 
+## 배포 파일 무결성 확인
+
+릴리스에는 `bzputty-<버전>.tar.gz`와 그 해시 파일 `bzputty-<버전>.tar.gz.sha256`이 함께 올라갑니다.
+
+```bash
+sha256sum -c bzputty-0.1.0.tar.gz.sha256        # 내려받은 tarball 자체 확인
+tar -xzf bzputty-0.1.0.tar.gz && cd bzputty-0.1.0
+sha256sum -c SHA256SUMS                          # 압축 안의 모든 소스 파일 확인
+cat COMMIT                                       # 어느 커밋에서 만들었는지
+```
+
+`SHA256SUMS`는 tarball 안에 들어 있는 모든 파일의 해시이고, `COMMIT`은 기준 커밋입니다. 릴리스 파일은 `scripts/make-release.sh <버전>`으로 만듭니다.
+
 ## 라이선스
 
 [MIT License](LICENSE)

@@ -135,6 +135,19 @@ Run it from a terminal or a launcher (do not double-click the binary in a file m
 
 [bzlab.dev](https://bzlab.dev)
 
+## Verifying a release download
+
+Each release carries `bzputty-<version>.tar.gz` and its hash file `bzputty-<version>.tar.gz.sha256`.
+
+```bash
+sha256sum -c bzputty-0.1.0.tar.gz.sha256        # verify the downloaded tarball
+tar -xzf bzputty-0.1.0.tar.gz && cd bzputty-0.1.0
+sha256sum -c SHA256SUMS                          # verify every source file inside
+cat COMMIT                                       # the commit it was built from
+```
+
+`SHA256SUMS` lists the hash of every file in the tarball and `COMMIT` is the commit it was built from. Release files are produced by `scripts/make-release.sh <version>`.
+
 ## License
 
 [MIT License](LICENSE)
